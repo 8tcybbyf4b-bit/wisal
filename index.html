@@ -26,6 +26,7 @@ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button{font:inherit;color:#fff;cursor:pointer;border:0;height:54px;border-radius:27px;width:100%;font-size:16px;font-weight:700}
 .pri{background:linear-gradient(135deg,#9b6bff,#6d3be8);box-shadow:0 0 22px rgba(139,92,246,.45)}
 .out{background:transparent;border:1.2px solid rgba(196,181,253,.7);font-weight:500}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card);border:1px solid var(--border);font-weight:500}
 button:disabled{opacity:.6}
 .gap{height:14px}
 input{width:100%;height:54px;background:var(--card);border:1px solid var(--border);border-radius:18px;color:#fff;padding:0 18px;font:inherit;font-size:16px;margin-bottom:12px;outline:0}
@@ -34,8 +35,6 @@ input::placeholder{color:var(--muted)}
 .ltr{direction:ltr;text-align:right}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);margin:20px 0 16px}
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--border)}
-.soc{display:flex;gap:16px;justify-content:center}
-.soc div{width:56px;height:56px;border-radius:50%;background:var(--card);border:1px solid var(--border);display:grid;place-items:center;font-weight:800;font-size:22px;opacity:.5}
 h2{text-align:center;font-size:22px;margin:22px 0}
 .lnk{background:none;height:auto;color:var(--lav);font-weight:500;font-size:14px;width:auto;margin:10px auto;display:block}
 .back{background:none;width:40px;height:40px;font-size:24px;align-self:flex-start}
@@ -56,6 +55,7 @@ const logo=(w=110)=>`<div class="logo"><svg width="${w*1.5}" height="${w}" viewB
 <ellipse cx="75" cy="52" rx="72" ry="26" transform="rotate(-18 75 52)" fill="none" stroke="url(#o)" stroke-width="2"/>
 <path d="M22 22 L46 78 L75 38 L104 78 L128 22" fill="none" stroke="url(#g)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M136 6 q0 10 10 10 q-10 0 -10 10 q0 -10 -10 -10 q10 0 10 -10z" fill="#fff"/></svg><b>Wisal</b></div>`;
+const gIcon=`<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>`;
 function msg(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',4500)}
 function err(e){const m=(e.message||'').toLowerCase();
  if(m.includes('invalid login'))return'البريد أو كلمة المرور غير صحيحة';
@@ -66,11 +66,15 @@ function err(e){const m=(e.message||'').toLowerCase();
  if(m.includes('password'))return'كلمة المرور يجب ألا تقل عن 8 أحرف';
  return'تعذّر إكمال العملية، حاول مرة أخرى'}
 
+async function googleLogin(){
+ const{error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+ if(error)msg(err(error))}
+
 function welcome(){app.innerHTML=`<div class="sp"></div>${logo()}<p class="tag">انضم إلى مجتمعنا الآن</p><div class="sp"></div><div class="sp"></div>
 <button class="pri" id="su">إنشاء حساب جديد</button><div class="gap"></div><button class="out" id="si">تسجيل الدخول</button>
-<div class="or">أو</div><div class="soc"><div>G</div><div></div><div>X</div></div>
+<div class="or">أو</div><button class="gbtn" id="gg">${gIcon}<span>المتابعة بحساب Google</span></button>
 <p class="small">بتسجيلك أنت توافق على شروط الاستخدام</p>`;
- $('#su').onclick=()=>auth(true);$('#si').onclick=()=>auth(false)}
+ $('#su').onclick=()=>auth(true);$('#si').onclick=()=>auth(false);$('#gg').onclick=googleLogin}
 
 function auth(signup){app.innerHTML=`<button class="back" id="bk">→</button>${logo(76)}<h2>${signup?'إنشاء حساب جديد':'تسجيل الدخول'}</h2>
 ${signup?'<input id="nm" placeholder="الاسم" autocomplete="name"><input id="un" class="ltr" placeholder="اسم المستخدم (إنجليزي)" autocapitalize="none" autocomplete="username">':''}
@@ -92,7 +96,10 @@ ${signup?'':'<button class="lnk" id="fg">نسيت كلمة المرور؟</butto
   if(signup){msg('أرسلنا رابط التحقق إلى بريدك. افتحه ثم سجّل الدخول');auth(false)}}}
 
 async function home(user){const{data}=await db.from('profiles').select('username,full_name').eq('id',user.id).maybeSingle();
- app.innerHTML=`<div class="sp"></div>${logo(80)}<h2>أهلاً ${data?data.full_name||'':''}</h2><p class="tag ltr" style="text-align:center">@${data?data.username:''}</p>
+ const meta=user.user_metadata||{};
+ const name=(data&&data.full_name)||meta.full_name||meta.name||'';
+ const uname=(data&&data.username)||(user.email||'').split('@')[0];
+ app.innerHTML=`<div class="sp"></div>${logo(80)}<h2>أهلاً ${name}</h2><p class="tag ltr" style="text-align:center">@${uname}</p>
  <p class="tag" style="margin-top:18px">تم تسجيل دخولك بنجاح. الرئيسية والمنشورات في المرحلة 2.</p><div class="sp"></div><button class="out" id="lo">تسجيل الخروج</button>`;
  $('#lo').onclick=()=>db.auth.signOut()}
 
