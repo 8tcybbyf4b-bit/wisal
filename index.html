@@ -144,15 +144,15 @@ async function cmts(card,id,keep){let box=card.querySelector('.cmt');if(box&&!ke
  const one=(c,r)=>`<div class="cm${r?' rp':''}" data-cid="${c.id}"><b class="ltr">@${esc((c.profiles||{}).username)}</b> <span class="pu">${ago(c.created_at)}</span><div class="pt">${esc(c.content)}</div><div class="acts" style="margin:0">${r?'':'<button data-a="rp">رد</button>'}${c.user_id===me.id?'<button data-a="dc">حذف</button>':''}</div></div>`;
  box.innerHTML=data.filter(c=>!c.parent_id).map(c=>one(c,0)+data.filter(x=>x.parent_id===c.id).map(x=>one(x,1)).join('')).join('')+`<div class="cf"><input class="ci" maxlength="500" placeholder="اكتب تعليقاً..."><button class="pri pbtn" data-a="cs">إرسال</button></div>`}
 async function saved(){app.innerHTML=`<div class="top"><div class="brand">المحفوظات</div><div class="tb"><button id="bk4">رجوع</button></div></div><div id="sl"><p class="tag">جاري التحميل...</p></div>`;$('#bk4').onclick=()=>home(me);
- const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles(username,full_name))').eq('user_id',me.id).order('created_at',{ascending:false});
+ const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name))').eq('user_id',me.id).order('created_at',{ascending:false});
  const l=(data||[]).filter(x=>x.posts);
  $('#sl').innerHTML=l.length?l.map(x=>{const p=x.posts,pr=p.profiles||{};return `<div class="pcard" data-id="${p.id}"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${ago(p.created_at)}</span></div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button class="us">إزالة من المحفوظات</button></div></div>`}).join(''):'<p class="tag">ما حفظت شيئاً بعد</p>';
  $('#sl').onclick=async e=>{const b=e.target.closest('.us');if(!b)return;const c=b.closest('.pcard');const{error}=await db.from('saves').delete().eq('post_id',c.dataset.id).eq('user_id',me.id);if(error)return msg('تعذّر تنفيذ الإجراء');c.remove()}}
 async function load(){
  const box=$('#feed');
  const sel=x=>db.from('posts').select(x).order('created_at',{ascending:false}).limit(50);
- let r=await sel('id,user_id,content,image_url,created_at,profiles(username,full_name),post_likes(count),comments(count)'),warn='';
- if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles(username,full_name)')}
+ let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name),post_likes(count),comments(count)'),warn='';
+ if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name)')}
  const{data,error}=r;
  if(error){box.innerHTML='<p class="tag">تعذّر تحميل المنشورات</p><p class="small ltr">'+esc(error.message)+'</p>';return}
  const{data:lk}=await db.from('post_likes').select('post_id').eq('user_id',me.id);
