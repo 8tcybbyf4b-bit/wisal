@@ -201,10 +201,10 @@ async function admin(){
  <div class="comp"><div class="pn" style="margin-bottom:10px">إضافة موظف</div><input id="su2" class="ltr" placeholder="اسم مستخدم الموظف" autocapitalize="none">
  <select id="sr">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
  <button class="pri pbtn" id="sa" style="width:100%">إضافة</button><p class="small">يجب أن يكون الموظف مسجّلاً في وِصال أولاً</p></div>
- <h2>طلبات السحب</h2><div id="wds"></div>
+ <h2>بلاغات المجتمعات</h2><div id="rps"></div><h2>طلبات السحب</h2><div id="wds"></div>
  <div class="comp"><div class="pn" style="margin-bottom:10px">منح رصيد تجريبي (إلى حين ربط الدفع)</div><input id="gu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><input id="gn" type="number" inputmode="numeric" placeholder="عدد الرصيد (5 إلى 25000)"><button class="pri pbtn" id="gb" style="width:100%">منح</button></div>
  <div id="stf"><p class="tag">جاري التحميل...</p></div><h2>سجل الإجراءات</h2><div id="lg"></div>`;
- $('#bk2').onclick=()=>home(me);
+ $('#bk2').onclick=()=>home(me);reports($('#rps'),true,true);
  $('#gb').onclick=async()=>{const u=$('#gu').value.trim().replace(/^@/,''),n=parseInt($('#gn').value,10);if(!u||!n)return msg('اكتب المستخدم والكمية');
   const r=prompt('سبب الإجراء (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
   const{error}=await db.rpc('admin_grant_balance',{p_username:u,p_units:n,p_reason:r.trim()});msg(error?'تعذّر المنح، تأكد من الاسم والكمية':'تم المنح');if(!error)admin()};
@@ -285,10 +285,12 @@ async function comms(){
 async function cinfo(cid,cm){
  const[m,s,n]=await Promise.all([db.from('community_members').select('role').eq('community_id',cid).eq('user_id',me.id).maybeSingle(),db.from('community_secrets').select('code').eq('community_id',cid).maybeSingle(),db.from('community_members').select('*',{count:'exact',head:true}).eq('community_id',cid)]);
  const role=(m.data||{}).role,mod=role==='owner'||role==='mod',own=role==='owner';
- if(!mod&&cm.post_mode==='admins')$('#cmp').style.display='none';
- $('#ci').innerHTML=`${cm.description?`<div class="pt">${esc(cm.description)}</div>`:''}<div class="pu">${n.count||0} عضو · النشر: ${cm.post_mode==='all'?'الجميع':'المشرفون فقط'}${s.data?' · الرمز: <b class="ltr">'+esc(s.data.code)+'</b>':''}</div>
- <div class="row"><button class="out pbtn" id="cmm">الأعضاء</button>${own?'<button class="out pbtn" id="cpm">'+(cm.post_mode==='all'?'النشر للمشرفين فقط':'النشر للجميع')+'</button>':'<button class="out pbtn" id="clv">مغادرة</button>'}</div>`;
+ if((!mod&&cm.post_mode==='admins')||cm.banned)$('#cmp').style.display='none';
+ $('#ci').innerHTML=`${cm.description?`<div class="pt">${esc(cm.description)}</div>`:''}${cm.banned?'<div class="pu" style="color:#ff8aa8">هذا المجتمع محظور من الإدارة</div>':''}<div class="pu">${n.count||0} عضو · النشر: ${cm.post_mode==='all'?'الجميع':'المشرفون فقط'}${s.data?' · الرمز: <b class="ltr">'+esc(s.data.code)+'</b>':''}</div>
+ <div class="row"><button class="out pbtn" id="cmm">الأعضاء</button>${own?'<button class="out pbtn" id="cpm">'+(cm.post_mode==='all'?'النشر للمشرفين فقط':'النشر للجميع')+'</button>':'<button class="out pbtn" id="clv">مغادرة</button><button class="out pbtn" id="crp">إبلاغ</button>'}</div>`;
  $('#cmm').onclick=()=>cmembers(cid,own);
+ if($('#crp'))$('#crp').onclick=async()=>{const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_community',{p_cid:cid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')};
+ polls(cid,mod);
  if(own)$('#cpm').onclick=async()=>{const{error}=await db.rpc('set_post_mode',{p_id:cid,p_mode:cm.post_mode==='all'?'admins':'all'});if(error)return msg('تعذّر التغيير');home(me,cid)};
  else $('#clv').onclick=async()=>{if(!confirm('مغادرة المجتمع؟'))return;const{error}=await db.rpc('leave_community',{p_id:cid});if(error)return msg('تعذّر تنفيذ الإجراء');comms()}}
 async function cmembers(cid,own){
@@ -299,10 +301,33 @@ async function cmembers(cid,own){
  $('#ml').innerHTML=(data||[]).map(x=>{const pr=x.profiles||{};return `<div class="pcard"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${RL[x.role]}</span></div>${own&&x.role!=='owner'?`<div class="row"><button class="out pbtn rl" data-u="${esc(pr.username)}" data-r="${x.role==='mod'?'member':'mod'}">${x.role==='mod'?'إزالة الإشراف':'تعيين مشرف'}</button></div>`:''}</div>`}).join('');
  $('#ml').onclick=async e=>{const b=e.target.closest('.rl');if(!b)return;const{error}=await db.rpc('set_member_role',{p_id:cid,p_username:b.dataset.u,p_role:b.dataset.r});if(error)return msg('تعذّر تنفيذ الإجراء');cmembers(cid,own)}}
 
+async function polls(cid,mod){
+ const{data}=await db.from('polls').select('id,question,poll_options(id,label,position)').eq('community_id',cid).order('created_at',{ascending:false}).limit(5);
+ const L=data||[],rs={};await Promise.all(L.map(async p=>{const r=await db.rpc('poll_results',{p_poll:p.id});rs[p.id]=r.data||[]}));
+ const mv=L.length?await db.from('poll_votes').select('poll_id,option_id').eq('user_id',me.id).in('poll_id',L.map(p=>p.id)):{data:[]},my={};(mv.data||[]).forEach(v=>my[v.poll_id]=v.option_id);
+ const box=$('#pls');if(!box)return;
+ box.innerHTML=(mod?'<button class="out pbtn" id="np2" style="width:100%;margin-bottom:12px">+ استطلاع جديد</button>':'')+L.map(p=>{const tot=rs[p.id].reduce((a,x)=>a+Number(x.votes),0);
+  return `<div class="pcard" data-p="${p.id}"><div class="pn">📊 ${esc(p.question)}</div>${p.poll_options.sort((a,b)=>a.position-b.position).map(o=>{const v=Number((rs[p.id].find(x=>x.option_id===o.id)||{}).votes||0),pc=tot?Math.round(v*100/tot):0;
+   return `<button class="out vt" data-o="${o.id}" style="margin-top:8px;height:auto;min-height:44px;padding:8px 14px;text-align:right;position:relative;overflow:hidden${my[p.id]===o.id?';border-color:#c4b5fd':''}"><span style="position:absolute;inset:0;background:rgba(139,92,246,.25);width:${pc}%"></span><span style="position:relative">${esc(o.label)} · ${pc}% (${v})</span></button>`}).join('')}<div class="pu" style="margin-top:6px">${tot} صوت</div></div>`}).join('');
+ box.onclick=async e=>{const v=e.target.closest('.vt');
+  if(v){const{error}=await db.rpc('vote_poll',{p_poll:+v.closest('.pcard').dataset.p,p_option:+v.dataset.o});if(error)return msg('تعذّر التصويت');return polls(cid,mod)}
+  if(e.target.closest('#np2')){const q=prompt('سؤال الاستطلاع:');if(!q||q.trim().length<3)return;const o=(prompt('الخيارات (2 إلى 6)، افصل بينها بفاصلة ،')||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);
+   if(o.length<2||o.length>6)return msg('اكتب من 2 إلى 6 خيارات');const{error}=await db.rpc('create_poll',{p_cid:cid,p_question:q.trim(),p_options:o});if(error)return msg('تعذّر إنشاء الاستطلاع');polls(cid,mod)}}}
+async function reports(box,canBan,own){
+ const[r,b]=await Promise.all([db.from('community_reports').select('id,community_id,reason,created_at,communities(name)').eq('status','open').order('created_at'),own?db.from('communities').select('id,name,ban_reason').eq('banned',true):Promise.resolve({data:[]})]);
+ box.innerHTML=((r.data&&r.data.length)?r.data.map(x=>`<div class="pcard" data-c="${x.community_id}"><div class="pn">${esc((x.communities||{}).name)}</div><div class="pt">${esc(x.reason)}</div><div class="pu">${ago(x.created_at)}</div><div class="row">${canBan?'<button class="pri pbtn ac" data-a="ban">حظر المجتمع</button>':''}<button class="out pbtn ac" data-a="dismiss">رفض البلاغ</button></div></div>`).join(''):'<p class="tag">لا توجد بلاغات مجتمعات</p>')+((b.data&&b.data.length)?'<h2>مجتمعات محظورة</h2>'+b.data.map(x=>`<div class="pcard" data-c="${x.id}"><div class="pn">${esc(x.name)}</div><div class="pu">${esc(x.ban_reason)}</div><div class="row"><button class="out pbtn ac" data-a="unban">رفع الحظر</button></div></div>`).join(''):'');
+ box.onclick=async e=>{const t=e.target.closest('.ac');if(!t)return;const rs=prompt('سبب الإجراء (إجباري):');if(!rs||!rs.trim())return msg('لازم تكتب السبب');
+  const{error}=await db.rpc('staff_review_community',{p_cid:t.closest('.pcard').dataset.c,p_action:t.dataset.a,p_reason:rs.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)reports(box,canBan,own)}}
+async function staffcp(st){
+ const ok=k=>(st.perms||[]).includes(k);
+ app.innerHTML=`<div class="top"><div class="brand">عملي</div><div class="tb"><button id="bkS">رجوع</button></div></div><p class="tag">${ROLES[st.role]||''}</p><div id="rps"></div>`;
+ $('#bkS').onclick=()=>home(me);
+ if(ok('community_review'))await reports($('#rps'),ok('community_ban'),false);else $('#rps').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
+
 async function home(user,cid){
- me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
+ me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
  app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="pf">حسابي</button></div></div>
- ${cm?'<div class="comp" id="ci"></div>':''}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
+ ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':''}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
  $('#nt').onclick=notifs;$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);
@@ -333,7 +358,7 @@ async function home(user,cid){
    msg('تم إرسال الدعم');return load()}
   if(a==='share'){const t=card.querySelector('.pt'),text=t?t.textContent:'منشور على وِصال',url=location.origin+location.pathname;
    if(navigator.share)navigator.share({text,url}).catch(()=>{});else{try{await navigator.clipboard.writeText(url);msg('تم نسخ الرابط')}catch(x){msg(url)}}}};
- db.from('staff').select('role,active').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active&&data.role==='owner'){const b=document.createElement('button');b.textContent='الإدارة';b.onclick=admin;$('.tb').prepend(b)}});
+ db.from('staff').select('role,active,perms').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active){const b=document.createElement('button');if(data.role==='owner'){b.textContent='الإدارة';b.onclick=admin}else{b.textContent='عملي';b.onclick=()=>staffcp(data)}$('.tb').prepend(b)}});
  load()}
 
 let cur=null;
