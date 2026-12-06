@@ -79,6 +79,10 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 .big{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#9b6bff,#5b2fd0);display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden;margin:0 auto 10px}
 .cnts{display:flex;justify-content:space-around;margin:14px 0;text-align:center}.cnts b{display:block;font-size:20px;color:var(--lav)}
 .nt{padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}.nt.un{font-weight:700}
+.bb{max-width:82%;padding:8px 12px;border-radius:16px;font-size:14px;word-break:break-word;white-space:pre-wrap;background:var(--card);border:1px solid var(--border)}
+.bb.me{align-self:flex-start;background:linear-gradient(135deg,#7c4df0,#5b2fd0);border:0}.bb.th{align-self:flex-end}
+.bb img{width:100%;border-radius:10px;display:block;margin-bottom:4px}.bb .tm{font-size:10px;opacity:.7;display:block;margin-top:2px}
+.ub{background:#ff6b9a;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700;margin-inline-start:6px}
 </style>
 </head>
 <body>
@@ -242,9 +246,9 @@ async function profile(uid){
  const n=p.full_name||p.username,mine=uid===me.id;let fc=a.count||0,fo=!!f.data;
  $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
  <div class="cnts"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div>
- ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button>`}</div>
+ ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="width:100%;margin-top:10px">مراسلة</button>`}</div>
  ${(ps.data&&ps.data.length)?ps.data.map(x=>`<div class="pcard">${x.content?`<div class="pt">${esc(x.content)}</div>`:''}${x.image_url?`<img class="pi" loading="lazy" src="${esc(x.image_url)}">`:''}<div class="pu" style="margin-top:6px">${ago(x.created_at)}</div></div>`).join(''):'<p class="tag">لا توجد منشورات</p>'}`;
- if(mine)$('#st').onclick=settings;else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
+ if($('#dm'))$('#dm').onclick=()=>chat(uid);if(mine)$('#st').onclick=settings;else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
 async function settings(){
  const{data:p}=await db.from('profiles').select('full_name,bio').eq('id',me.id).maybeSingle();
  app.innerHTML=`<div class="top"><div class="brand">الإعدادات</div><div class="tb"><button id="bk6">رجوع</button></div></div>
@@ -330,13 +334,57 @@ async function preports(box,canRm){
  box.onclick=async e=>{const t=e.target.closest('.pa');if(!t)return;const rs=prompt('سبب الإجراء (إجباري):');if(!rs||!rs.trim())return msg('لازم تكتب السبب');
   const{error}=await db.rpc('staff_review_post',{p_post:t.closest('.pcard').dataset.p,p_action:t.dataset.a,p_reason:rs.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)preports(box,canRm)}}
 
+let dmT=null;
+async function inbox(){
+ clearInterval(dmT);
+ app.innerHTML=`<div class="top"><div class="brand">الرسائل</div><div class="tb"><button id="bk10">رجوع</button></div></div>
+ <div class="comp"><input id="nu" class="ltr" placeholder="مراسلة بواسطة اسم المستخدم" autocapitalize="none"><button class="pri pbtn" id="ng" style="width:100%">فتح محادثة</button></div><div id="il"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk10').onclick=()=>home(me);
+ $('#ng').onclick=async()=>{const v=$('#nu').value.trim().replace(/^@/,'');if(!v)return;const{data}=await db.from('profiles').select('id').ilike('username',v).maybeSingle();if(!data)return msg('اسم المستخدم غير موجود');if(data.id===me.id)return msg('لا يمكنك مراسلة نفسك');chat(data.id)};
+ const{data}=await db.from('messages').select('sender,receiver,body,image_path,read,created_at').or(`sender.eq.${me.id},receiver.eq.${me.id}`).order('created_at',{ascending:false}).limit(300);
+ const cv={};(data||[]).forEach(m=>{const o=m.sender===me.id?m.receiver:m.sender;if(!cv[o])cv[o]={last:m,un:0};if(m.receiver===me.id&&!m.read)cv[o].un++});
+ const ids=Object.keys(cv),pr={};
+ if(ids.length){const r=await db.from('profiles').select('id,username,full_name,avatar_url').in('id',ids);(r.data||[]).forEach(x=>pr[x.id]=x)}
+ $('#il').innerHTML=ids.length?ids.map(id=>{const c=cv[id],p=pr[id]||{},n=p.full_name||p.username||'مستخدم';
+  return `<div class="pcard who2" data-u="${id}"><div class="ph" style="margin:0"><div class="av">${avt(p,n)}</div><div style="flex:1;min-width:0"><div class="pn">${esc(n)}${c.un?`<span class="ub">${c.un}</span>`:''}</div><div class="pu" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.last.sender===me.id?'أنت: ':''}${esc(c.last.body||'📷 صورة')}</div></div><div class="pu">${ago(c.last.created_at)}</div></div></div>`}).join(''):'<p class="tag">لا توجد محادثات بعد</p>';
+ $('#il').onclick=e=>{const c=e.target.closest('.who2');if(c)chat(c.dataset.u)}}
+async function chat(uid){
+ clearInterval(dmT);
+ const{data:p}=await db.from('profiles').select('username,full_name').eq('id',uid).maybeSingle();if(!p)return msg('المستخدم غير موجود');
+ let blocked=!!(await db.from('user_blocks').select('blocked').eq('blocker',me.id).eq('blocked',uid).maybeSingle()).data,fl=null,sig='';
+ app.innerHTML=`<div class="top"><div class="brand" style="font-size:20px">${esc(p.full_name||p.username)}</div><div class="tb"><button id="bkm">رجوع</button><button id="bl">${blocked?'إلغاء الحظر':'حظر'}</button><button id="rp2">إبلاغ</button></div></div>
+ <div id="chat" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px"></div>
+ <div class="comp"><textarea id="mt" maxlength="1000" placeholder="اكتب رسالة..." style="min-height:50px"></textarea><img id="mv" class="pv" hidden><div class="row"><label class="pick">📷 صورة<input id="mf" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="ms2">إرسال</button></div></div>`;
+ async function draw(go){
+  const{data}=await db.from('messages').select('id,sender,body,image_path,read,created_at').or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order('created_at').limit(200);
+  const L=data||[],sg=L.length+':'+(L.length?L[L.length-1].id:0)+':'+L.filter(m=>m.read).length;
+  if(L.some(m=>m.sender===uid&&!m.read))db.rpc('mark_read',{p_other:uid});
+  if(sg===sig&&!go)return;sig=sg;
+  const ph=L.filter(m=>m.image_path).map(m=>m.image_path),url={};
+  if(ph.length){const r=await db.storage.from('dm').createSignedUrls(ph,3600);(r.data||[]).forEach(x=>url[x.path]=x.signedUrl)}
+  const box=$('#chat');if(!box)return;
+  box.innerHTML=L.length?L.map(m=>`<div class="bb ${m.sender===me.id?'me':'th'}">${m.image_path&&url[m.image_path]?`<img src="${esc(url[m.image_path])}">`:''}${esc(m.body)}<span class="tm">${ago(m.created_at)}${m.sender===me.id?(m.read?' ✓✓':' ✓'):''}</span></div>`).join(''):'<p class="tag">ابدأ المحادثة</p>';
+  if(go)window.scrollTo(0,document.body.scrollHeight)}
+ $('#bkm').onclick=inbox;
+ $('#bl').onclick=async()=>{if(!blocked&&!confirm('حظر هذا المستخدم؟ لن يستطيع أي منكما مراسلة الآخر.'))return;const{error}=await db.rpc(blocked?'unblock_user':'block_user',{p_user:uid});if(error)return msg('تعذّر تنفيذ الإجراء');blocked=!blocked;$('#bl').textContent=blocked?'إلغاء الحظر':'حظر';msg(blocked?'تم الحظر':'تم إلغاء الحظر')};
+ $('#rp2').onclick=async()=>{const r=prompt('سبب البلاغ عن هذا المستخدم:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_user',{p_user:uid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')};
+ $('#mf').onchange=e=>{fl=e.target.files[0]||null;const v=$('#mv');if(fl){v.src=URL.createObjectURL(fl);v.hidden=false}else v.hidden=true};
+ $('#ms2').onclick=async()=>{const t=$('#mt').value.trim();if(!t&&!fl)return;const b=$('#ms2');b.disabled=true;
+  try{let path=null;if(fl){const blob=await shrink(fl),pa=me.id+'/'+Date.now()+'.jpg',u=await db.storage.from('dm').upload(pa,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;path=pa}
+   const{error}=await db.rpc('send_message',{p_to:uid,p_body:t,p_image:path});if(error)throw error;
+   $('#mt').value='';fl=null;$('#mf').value='';$('#mv').hidden=true;await draw(true)
+  }catch(x){msg((x.message||'').includes('blocked')?'لا يمكنك مراسلة هذا المستخدم':'تعذّر الإرسال')}
+  b.disabled=false};
+ await draw(true);
+ dmT=setInterval(()=>{if(!$('#chat')){clearInterval(dmT);return}draw()},5000)}
+
 async function home(user,cid){
  me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
- app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="pf">حسابي</button></div></div>
+ app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="ms">✉</button><button id="pf">حسابي</button></div></div>
  ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':''}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
- $('#nt').onclick=notifs;$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);
+ $('#nt').onclick=notifs;$('#ms').onclick=inbox;db.from('messages').select('*',{count:'exact',head:true}).eq('receiver',me.id).eq('read',false).then(({count})=>{if(count)$('#ms').textContent='✉ '+count});$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);
  $('#fl').onchange=e=>{file=e.target.files[0]||null;const pv=$('#pv');if(file){pv.src=URL.createObjectURL(file);pv.hidden=false}else pv.hidden=true};
  $('#pb').onclick=async()=>{const text=$('#tx').value.trim();if(!text&&!file)return msg('اكتب شيئاً أو أضف صورة');
   const b=$('#pb');b.disabled=true;let image_url=null;
