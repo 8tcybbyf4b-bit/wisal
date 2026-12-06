@@ -167,7 +167,7 @@ async function load(){
  const tl=id=>(tg[id]||[]).slice(0,3).map(t=>`<div class="tip">💎 @${esc((t.profiles||{}).username)} · ${t.amount} رصيد${t.comment?' — '+esc(t.comment):''}</div>`).join('');
  if(!data.length){box.innerHTML='<p class="tag">لا توجد منشورات بعد، كن أول من ينشر!</p>';return}
  box.innerHTML=(warn?`<p class="small ltr">${esc(warn)}</p>`:'')+data.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم',c=p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0,on=mine.has(p.id);
-  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av who" data-uid="${p.user_id}">${avt(pr,n)}</div><div><div class="pn who" data-uid="${p.user_id}">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button></div>${tl(p.id)}</div>`}).join('')}
+  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av who" data-uid="${p.user_id}">${avt(pr,n)}</div><div><div class="pn who" data-uid="${p.user_id}">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button>${p.user_id!==me.id?'<button data-a="rpt">إبلاغ</button>':''}</div>${tl(p.id)}</div>`}).join('')}
 
 const ROLES={verification:'توثيق المشاهير',communities:'مراقبة المجتمعات',accounts:'الحسابات والشحن',ban_review:'مراجعة حظر الحسابات'};
 const PERMS={verify_review:'مراجعة طلبات التوثيق',community_review:'مراجعة المجتمعات المبلّغ عنها',community_ban:'حظر المجتمعات',payments_view:'عرض سجلات الشحن',bans_view:'عرض الحسابات المحظورة',bans_recommend:'رفع توصيات الحظر'};
@@ -201,10 +201,10 @@ async function admin(){
  <div class="comp"><div class="pn" style="margin-bottom:10px">إضافة موظف</div><input id="su2" class="ltr" placeholder="اسم مستخدم الموظف" autocapitalize="none">
  <select id="sr">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
  <button class="pri pbtn" id="sa" style="width:100%">إضافة</button><p class="small">يجب أن يكون الموظف مسجّلاً في وِصال أولاً</p></div>
- <h2>بلاغات المجتمعات</h2><div id="rps"></div><h2>طلبات السحب</h2><div id="wds"></div>
+ <h2>بلاغات المجتمعات</h2><div id="rps"></div><h2>بلاغات المنشورات</h2><div id="prs"></div><h2>طلبات السحب</h2><div id="wds"></div>
  <div class="comp"><div class="pn" style="margin-bottom:10px">منح رصيد تجريبي (إلى حين ربط الدفع)</div><input id="gu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><input id="gn" type="number" inputmode="numeric" placeholder="عدد الرصيد (5 إلى 25000)"><button class="pri pbtn" id="gb" style="width:100%">منح</button></div>
  <div id="stf"><p class="tag">جاري التحميل...</p></div><h2>سجل الإجراءات</h2><div id="lg"></div>`;
- $('#bk2').onclick=()=>home(me);reports($('#rps'),true,true);
+ $('#bk2').onclick=()=>home(me);reports($('#rps'),true,true);preports($('#prs'),true);
  $('#gb').onclick=async()=>{const u=$('#gu').value.trim().replace(/^@/,''),n=parseInt($('#gn').value,10);if(!u||!n)return msg('اكتب المستخدم والكمية');
   const r=prompt('سبب الإجراء (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
   const{error}=await db.rpc('admin_grant_balance',{p_username:u,p_units:n,p_reason:r.trim()});msg(error?'تعذّر المنح، تأكد من الاسم والكمية':'تم المنح');if(!error)admin()};
@@ -320,9 +320,15 @@ async function reports(box,canBan,own){
   const{error}=await db.rpc('staff_review_community',{p_cid:t.closest('.pcard').dataset.c,p_action:t.dataset.a,p_reason:rs.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)reports(box,canBan,own)}}
 async function staffcp(st){
  const ok=k=>(st.perms||[]).includes(k);
- app.innerHTML=`<div class="top"><div class="brand">عملي</div><div class="tb"><button id="bkS">رجوع</button></div></div><p class="tag">${ROLES[st.role]||''}</p><div id="rps"></div>`;
+ app.innerHTML=`<div class="top"><div class="brand">عملي</div><div class="tb"><button id="bkS">رجوع</button></div></div><p class="tag">${ROLES[st.role]||''}</p><div id="rps"></div><div id="prs"></div>`;
  $('#bkS').onclick=()=>home(me);
- if(ok('community_review'))await reports($('#rps'),ok('community_ban'),false);else $('#rps').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
+ if(ok('community_review')){await reports($('#rps'),ok('community_ban'),false);await preports($('#prs'),ok('community_ban'))}else $('#rps').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
+
+async function preports(box,canRm){
+ const{data}=await db.from('post_reports').select('post_id,reason,created_at,posts(content,image_url)').eq('status','open').order('created_at');
+ box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.posts||{};return `<div class="pcard" data-p="${x.post_id}"><div class="pt">${esc(p.content)}</div>${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="pu">السبب: ${esc(x.reason)} · ${ago(x.created_at)}</div><div class="row">${canRm?'<button class="pri pbtn pa" data-a="remove">حذف المنشور</button>':''}<button class="out pbtn pa" data-a="dismiss">رفض البلاغ</button></div></div>`}).join(''):'<p class="tag">لا توجد بلاغات منشورات</p>';
+ box.onclick=async e=>{const t=e.target.closest('.pa');if(!t)return;const rs=prompt('سبب الإجراء (إجباري):');if(!rs||!rs.trim())return msg('لازم تكتب السبب');
+  const{error}=await db.rpc('staff_review_post',{p_post:t.closest('.pcard').dataset.p,p_action:t.dataset.a,p_reason:rs.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)preports(box,canRm)}}
 
 async function home(user,cid){
  me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
@@ -352,6 +358,7 @@ async function home(user,cid){
   if(a==='rp'){const bx=card.querySelector('.cmt'),cm=b.closest('.cm'),i=bx.querySelector('.ci');bx.dataset.rp=cm.dataset.cid;i.placeholder='رد على '+cm.querySelector('b').textContent;i.focus();return}
   if(a==='dc'){if(!confirm('حذف التعليق؟'))return;const{error}=await db.from('comments').delete().eq('id',b.closest('.cm').dataset.cid);if(error)return msg('تعذّر الحذف');await cmts(card,id,1);return cnt(card)}
   if(a==='cs'){const bx=card.querySelector('.cmt'),t=bx.querySelector('.ci').value.trim();if(!t)return;b.disabled=true;const{error}=await db.from('comments').insert({post_id:id,user_id:me.id,parent_id:bx.dataset.rp?+bx.dataset.rp:null,content:t});b.disabled=false;if(error)return msg('تعذّر الإرسال');await cmts(card,id,1);return cnt(card)}
+  if(a==='rpt'){const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_post',{p_post:id,p_reason:r.trim()});return msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')}
   if(a==='tip'){const n=parseInt(prompt('كم رصيد تبي تدعم؟'),10);if(!n||n<1)return;const c=(prompt('تعليق مع الدعم (اختياري):')||'').trim().slice(0,200);
    const{error}=await db.rpc('send_tip',{p_post:id,p_units:n,p_comment:c});
    if(error){const m=error.message||'';return msg(m.includes('balance')?'رصيدك غير كافٍ':m.includes('yourself')?'لا يمكنك دعم منشورك':'تعذّر الدعم')}
