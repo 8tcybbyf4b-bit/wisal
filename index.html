@@ -83,6 +83,18 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 .bb.me{align-self:flex-start;background:linear-gradient(135deg,#7c4df0,#5b2fd0);border:0}.bb.th{align-self:flex-end}
 .bb img{width:100%;border-radius:10px;display:block;margin-bottom:4px}.bb .tm{font-size:10px;opacity:.7;display:block;margin-top:2px}
 .ub{background:#ff6b9a;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700;margin-inline-start:6px}
+.mb{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px}
+.mi{flex:none;text-align:center;font-size:11px;color:var(--muted);width:62px;cursor:pointer}
+.mi .av{width:58px;height:58px;margin:0 auto 4px;font-size:24px}.mi .ring{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--violet)}
+.mov{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;justify-content:center}
+.mov img{width:100%;max-height:100%;object-fit:contain}
+.mbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:4px;z-index:2}
+.mbar i{flex:1;height:3px;background:rgba(255,255,255,.3);border-radius:2px}.mbar i.on{background:#fff}
+.mtop{position:absolute;top:calc(20px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:8px;font-size:13px;z-index:3}
+.mtop #mx{width:auto;height:32px;background:rgba(0,0,0,.5);margin-inline-start:auto;padding:0 12px;border-radius:16px}
+.mcap{position:absolute;bottom:64px;left:16px;right:16px;text-align:center;background:rgba(0,0,0,.55);padding:10px;border-radius:12px;z-index:2}
+#md{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:auto;padding:0 22px;height:36px;background:rgba(0,0,0,.55);z-index:3}
+.mnx,.mpv{position:absolute;top:70px;bottom:70px;width:50%;z-index:1}.mnx{left:0}.mpv{right:0}
 </style>
 </head>
 <body>
@@ -394,13 +406,53 @@ async function chat(uid){
  await draw(true);
  dmT=setInterval(()=>{if(!$('#chat')){clearInterval(dmT);return}draw()},5000)}
 
+async function moments(){
+ const box=$('#mb');if(!box)return;
+ const[mm,fw]=await Promise.all([db.from('moments').select('id,user_id,image_url,caption,created_at').gt('expires_at',new Date().toISOString()).order('created_at'),db.from('follows').select('following').eq('follower',me.id)]);
+ const fs=new Set((fw.data||[]).map(x=>x.following));fs.add(me.id);
+ const g={};(mm.data||[]).filter(m=>fs.has(m.user_id)).forEach(m=>(g[m.user_id]=g[m.user_id]||[]).push(m));
+ const ids=Object.keys(g).sort((a,b)=>a===me.id?-1:b===me.id?1:0),pr={};
+ if(ids.length){const r=await db.from('profiles').select('id,username,full_name,avatar_url').in('id',ids);(r.data||[]).forEach(x=>pr[x.id]=x)}
+ box.innerHTML=`<div class="mi" id="addm"><div class="av">+</div><span>لحظتي</span></div>`+ids.map(id=>{const p=pr[id]||{},n=p.full_name||p.username||'';return `<div class="mi" data-u="${id}"><div class="av ring">${avt(p,n)}</div><span>${esc(id===me.id?'لحظاتي':n.split(' ')[0])}</span></div>`}).join('');
+ $('#addm').onclick=addMoment;
+ box.onclick=e=>{const c=e.target.closest('.mi[data-u]');if(c)viewM(g[c.dataset.u],pr[c.dataset.u])}}
+function addMoment(){const i=document.createElement('input');i.type='file';i.accept='image/*';
+ i.onchange=async()=>{const f=i.files[0];if(!f)return;const cap=(prompt('تعليق على اللحظة (اختياري):')||'').trim().slice(0,150);msg('جاري الرفع...');
+  try{const blob=await shrink(f),path=me.id+'/moment_'+Date.now()+'.jpg',u=await db.storage.from('posts').upload(path,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;
+   const url=db.storage.from('posts').getPublicUrl(path).data.publicUrl,r=await db.from('moments').insert({user_id:me.id,image_url:url,caption:cap||null});if(r.error)throw r.error;
+   msg('تم نشر لحظتك لمدة 24 ساعة');moments()}catch(e){msg('تعذّر النشر')}};i.click()}
+function viewM(L,p){if(!L||!L.length)return;let i=0,tm=null;
+ const ov=document.createElement('div');ov.className='mov';document.body.appendChild(ov);
+ const close=()=>{clearTimeout(tm);ov.remove()},nx=()=>{i++;i>=L.length?close():show()};
+ async function show(){const m=L[i];clearTimeout(tm);let vc='';
+  if(m.user_id===me.id){const{count}=await db.from('moment_views').select('*',{count:'exact',head:true}).eq('moment_id',m.id);vc=`<span>👁 ${count||0}</span>`}
+  else db.from('moment_views').insert({moment_id:m.id,viewer:me.id}).then(()=>{});
+  ov.innerHTML=`<div class="mbar">${L.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</div><div class="mtop"><b>${esc((p||{}).full_name||(p||{}).username||'')}</b><span>${ago(m.created_at)}</span>${vc}<button id="mx">✕</button></div><img src="${esc(m.image_url)}">${m.caption?`<div class="mcap">${esc(m.caption)}</div>`:''}${m.user_id===me.id?'<button id="md">حذف</button>':''}<div class="mnx" id="mn"></div><div class="mpv" id="mp"></div>`;
+  $('#mx').onclick=close;$('#mn').onclick=nx;$('#mp').onclick=()=>{if(i>0){i--;show()}};
+  if($('#md'))$('#md').onclick=async()=>{if(!confirm('حذف هذه اللحظة؟'))return;await db.from('moments').delete().eq('id',m.id);close();moments()};
+  tm=setTimeout(nx,6000)}
+ show()}
+async function explore(){
+ app.innerHTML=`<div class="top"><div class="brand">استكشاف</div><div class="tb"><button id="bk11">رجوع</button></div></div>
+ <div class="comp"><input id="eq" placeholder="ابحث عن شخص بالاسم أو اسم المستخدم"><button class="pri pbtn" id="eg" style="width:100%">بحث</button></div><div id="er"></div><h2>رائج</h2><div id="et"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk11').onclick=()=>home(me);
+ $('#eg').onclick=async()=>{const q=$('#eq').value.trim().replace(/[,()%*]/g,'');if(q.length<2)return msg('اكتب حرفين على الأقل');
+  const{data}=await db.from('profiles').select('id,username,full_name,avatar_url').or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(20);
+  $('#er').innerHTML=(data&&data.length)?data.map(p=>`<div class="pcard who" data-uid="${p.id}"><div class="ph" style="margin:0"><div class="av">${avt(p,p.full_name||p.username)}</div><div><div class="pn">${esc(p.full_name||p.username)}</div><div class="pu ltr" style="text-align:right">@${esc(p.username)}</div></div></div></div>`).join(''):'<p class="tag">لا توجد نتائج</p>'};
+ const{data}=await db.from('posts').select('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url),post_likes(count),comments(count)').is('community_id',null).order('created_at',{ascending:false}).limit(100);
+ const sc=p=>((p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0)*2)+((p.comments&&p.comments[0])?p.comments[0].count:0);
+ const T=(data||[]).slice().sort((a,b)=>sc(b)-sc(a)).slice(0,15);
+ $('#et').innerHTML=T.length?T.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم';
+  return `<div class="pcard"><div class="ph who" data-uid="${p.user_id}"><div class="av">${avt(pr,n)}</div><div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div></div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="pu" style="margin-top:6px">♥ ${p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0} · 💬 ${p.comments&&p.comments[0]?p.comments[0].count:0}</div></div>`}).join(''):'<p class="tag">لا توجد منشورات بعد</p>';
+ const go=e=>{const w=e.target.closest('.who');if(w)profile(w.dataset.uid)};$('#er').onclick=go;$('#et').onclick=go}
+
 async function home(user,cid){
  me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
- app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="ms">✉</button><button id="pf">حسابي</button></div></div>
- ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':''}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
+ app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="ex">استكشاف</button><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="ms">✉</button><button id="pf">حسابي</button></div></div>
+ ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':'<div id="mb" class="mb"></div>'}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
- $('#nt').onclick=notifs;$('#ms').onclick=inbox;db.from('messages').select('*',{count:'exact',head:true}).eq('receiver',me.id).eq('read',false).then(({count})=>{if(count)$('#ms').textContent='✉ '+count});$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);
+ $('#nt').onclick=notifs;$('#ms').onclick=inbox;db.from('messages').select('*',{count:'exact',head:true}).eq('receiver',me.id).eq('read',false).then(({count})=>{if(count)$('#ms').textContent='✉ '+count});$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;$('#ex').onclick=explore;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);else moments();
  $('#fl').onchange=e=>{file=e.target.files[0]||null;const pv=$('#pv');if(file){pv.src=URL.createObjectURL(file);pv.hidden=false}else pv.hidden=true};
  $('#pb').onclick=async()=>{const text=$('#tx').value.trim();if(!text&&!file)return msg('اكتب شيئاً أو أضف صورة');
   const b=$('#pb');b.disabled=true;let image_url=null;
