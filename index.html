@@ -134,7 +134,7 @@ ${signup?'':'<button class="lnk" id="fg">نسيت كلمة المرور؟</butto
   if(r.error)return msg(err(r.error));
   if(signup){msg('أرسلنا رابط التحقق إلى بريدك. افتحه ثم سجّل الدخول');auth(false)}}}
 
-let me=null,file=null;
+let me=null,file=null,curC=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ago(t){const s=(Date.now()-new Date(t))/1000;if(s<60)return'الآن';if(s<3600)return'قبل '+Math.floor(s/60)+' د';if(s<86400)return'قبل '+Math.floor(s/3600)+' س';return'قبل '+Math.floor(s/86400)+' يوم'}
 function shrink(f,m){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,(m||1280)/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(x=>x?ok(x):no(),'image/jpeg',.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
@@ -154,7 +154,7 @@ async function saved(){app.innerHTML=`<div class="top"><div class="brand">الم
  $('#sl').onclick=async e=>{const b=e.target.closest('.us');if(!b)return;const c=b.closest('.pcard');const{error}=await db.from('saves').delete().eq('post_id',c.dataset.id).eq('user_id',me.id);if(error)return msg('تعذّر تنفيذ الإجراء');c.remove()}}
 async function load(){
  const box=$('#feed');
- const sel=x=>db.from('posts').select(x).order('created_at',{ascending:false}).limit(50);
+ const sel=x=>{let q=db.from('posts').select(x);q=curC?q.eq('community_id',curC):q.is('community_id',null);return q.order('created_at',{ascending:false}).limit(50)};
  let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url),post_likes(count),comments(count)'),warn='';
  if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url)')}
  const{data,error}=r;
@@ -259,20 +259,60 @@ async function settings(){
  $('#sp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return msg('كلمة المرور 8 أحرف على الأقل');const{error}=await db.auth.updateUser({password:v});msg(error?'تعذّر التغيير':'تم تغيير كلمة المرور');if(!error)$('#np').value=''};
  $('#so').onclick=()=>db.auth.signOut()}
 
-async function home(user){
- me=user;file=null;
- app.innerHTML=`<div class="top"><div class="brand">Wisal</div><div class="tb"><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="pf">حسابي</button></div></div>
- <div class="comp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
+const KN={public:'عام',code:'برمز',paid:'مدفوع'};
+async function comms(){
+ curC=null;
+ app.innerHTML=`<div class="top"><div class="brand">المجتمعات</div><div class="tb"><button id="bk8">رجوع</button></div></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">إنشاء مجتمع</div><input id="cn" maxlength="40" placeholder="اسم المجتمع"><input id="cd" maxlength="200" placeholder="وصف قصير">
+ <select id="ck"><option value="public">عام: الكل ينضم</option><option value="code">خاص برمز</option><option value="paid">مدفوع (الانضمام مقفل حتى ربط الدفع)</option></select>
+ <input id="cc" class="ltr" maxlength="20" placeholder="الرمز (4 أحرف على الأقل)" style="display:none" autocapitalize="none">
+ <select id="cp"><option value="all">النشر: الجميع</option><option value="admins">النشر: المالك والمشرفون فقط</option></select><button class="pri pbtn" id="cx" style="width:100%">إنشاء</button></div>
+ <div id="cl"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk8').onclick=()=>home(me);
+ $('#ck').onchange=()=>$('#cc').style.display=$('#ck').value==='code'?'block':'none';
+ $('#cx').onclick=async()=>{const b=$('#cx');b.disabled=true;const{data,error}=await db.rpc('create_community',{p_name:$('#cn').value,p_desc:$('#cd').value,p_kind:$('#ck').value,p_code:$('#cc').value,p_mode:$('#cp').value});b.disabled=false;
+  if(error){const m=error.message||'';return msg(m.includes('bad code')?'الرمز 4 أحرف على الأقل':m.includes('bad name')?'اسم المجتمع حرفان على الأقل':m.includes('limit')?'وصلت الحد الأقصى (10 مجتمعات)':'تعذّر الإنشاء')}
+  home(me,data)};
+ const[c,mm]=await Promise.all([db.from('communities').select('id,name,description,kind,community_members(count)').order('created_at',{ascending:false}).limit(50),db.from('community_members').select('community_id').eq('user_id',me.id)]);
+ const mine=new Set((mm.data||[]).map(x=>x.community_id));
+ $('#cl').innerHTML=(c.data&&c.data.length)?c.data.map(x=>{const n=x.community_members&&x.community_members[0]?x.community_members[0].count:0,m=mine.has(x.id);
+  const bt=m?'<button class="pri pbtn go" data-k="open">فتح</button>':x.kind==='paid'?'<button class="out pbtn" disabled>مدفوع (قريباً)</button>':`<button class="pri pbtn go" data-k="${x.kind}">${x.kind==='code'?'انضمام بالرمز':'انضمام'}</button>`;
+  return `<div class="pcard" data-id="${x.id}"><div class="pn">${esc(x.name)} <span class="pu">· ${KN[x.kind]} · ${n} عضو</span></div>${x.description?`<div class="pt">${esc(x.description)}</div>`:''}<div class="row">${bt}</div></div>`}).join(''):'<p class="tag">لا توجد مجتمعات بعد، أنشئ أول مجتمع!</p>';
+ $('#cl').onclick=async e=>{const b=e.target.closest('.go');if(!b)return;const id=b.closest('.pcard').dataset.id,k=b.dataset.k;if(k==='open')return home(me,id);
+  let code='';if(k==='code'){code=prompt('اكتب رمز المجتمع:');if(!code)return}
+  b.disabled=true;const{error}=await db.rpc('join_community',{p_id:id,p_code:code});b.disabled=false;
+  if(error)return msg((error.message||'').includes('wrong code')?'الرمز غير صحيح':'تعذّر الانضمام');home(me,id)}}
+async function cinfo(cid,cm){
+ const[m,s,n]=await Promise.all([db.from('community_members').select('role').eq('community_id',cid).eq('user_id',me.id).maybeSingle(),db.from('community_secrets').select('code').eq('community_id',cid).maybeSingle(),db.from('community_members').select('*',{count:'exact',head:true}).eq('community_id',cid)]);
+ const role=(m.data||{}).role,mod=role==='owner'||role==='mod',own=role==='owner';
+ if(!mod&&cm.post_mode==='admins')$('#cmp').style.display='none';
+ $('#ci').innerHTML=`${cm.description?`<div class="pt">${esc(cm.description)}</div>`:''}<div class="pu">${n.count||0} عضو · النشر: ${cm.post_mode==='all'?'الجميع':'المشرفون فقط'}${s.data?' · الرمز: <b class="ltr">'+esc(s.data.code)+'</b>':''}</div>
+ <div class="row"><button class="out pbtn" id="cmm">الأعضاء</button>${own?'<button class="out pbtn" id="cpm">'+(cm.post_mode==='all'?'النشر للمشرفين فقط':'النشر للجميع')+'</button>':'<button class="out pbtn" id="clv">مغادرة</button>'}</div>`;
+ $('#cmm').onclick=()=>cmembers(cid,own);
+ if(own)$('#cpm').onclick=async()=>{const{error}=await db.rpc('set_post_mode',{p_id:cid,p_mode:cm.post_mode==='all'?'admins':'all'});if(error)return msg('تعذّر التغيير');home(me,cid)};
+ else $('#clv').onclick=async()=>{if(!confirm('مغادرة المجتمع؟'))return;const{error}=await db.rpc('leave_community',{p_id:cid});if(error)return msg('تعذّر تنفيذ الإجراء');comms()}}
+async function cmembers(cid,own){
+ app.innerHTML=`<div class="top"><div class="brand">الأعضاء</div><div class="tb"><button id="bk9">رجوع</button></div></div><div id="ml"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk9').onclick=()=>home(me,cid);
+ const{data}=await db.from('community_members').select('user_id,role,profiles(username,full_name)').eq('community_id',cid).order('joined_at');
+ const RL={owner:'المالك',mod:'مشرف',member:'عضو'};
+ $('#ml').innerHTML=(data||[]).map(x=>{const pr=x.profiles||{};return `<div class="pcard"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${RL[x.role]}</span></div>${own&&x.role!=='owner'?`<div class="row"><button class="out pbtn rl" data-u="${esc(pr.username)}" data-r="${x.role==='mod'?'member':'mod'}">${x.role==='mod'?'إزالة الإشراف':'تعيين مشرف'}</button></div>`:''}</div>`}).join('');
+ $('#ml').onclick=async e=>{const b=e.target.closest('.rl');if(!b)return;const{error}=await db.rpc('set_member_role',{p_id:cid,p_username:b.dataset.u,p_role:b.dataset.r});if(error)return msg('تعذّر تنفيذ الإجراء');cmembers(cid,own)}}
+
+async function home(user,cid){
+ me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
+ app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="pf">حسابي</button></div></div>
+ ${cm?'<div class="comp" id="ci"></div>':''}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
- $('#nt').onclick=notifs;$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;
+ $('#nt').onclick=notifs;$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;if($('#cmb'))$('#cmb').onclick=comms;if($('#bkc'))$('#bkc').onclick=comms;if(curC)cinfo(curC,cm);
  $('#fl').onchange=e=>{file=e.target.files[0]||null;const pv=$('#pv');if(file){pv.src=URL.createObjectURL(file);pv.hidden=false}else pv.hidden=true};
  $('#pb').onclick=async()=>{const text=$('#tx').value.trim();if(!text&&!file)return msg('اكتب شيئاً أو أضف صورة');
   const b=$('#pb');b.disabled=true;let image_url=null;
   try{if(file){const blob=await shrink(file),path=me.id+'/'+Date.now()+'.jpg';
     const u=await db.storage.from('posts').upload(path,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;
     image_url=db.storage.from('posts').getPublicUrl(path).data.publicUrl}
-   const r=await db.from('posts').insert({user_id:me.id,content:text||null,image_url});if(r.error)throw r.error;
+   const r=await db.from('posts').insert({user_id:me.id,content:text||null,image_url,community_id:curC});if(r.error)throw r.error;
    $('#tx').value='';file=null;$('#fl').value='';$('#pv').hidden=true;await load()
   }catch(x){msg('تعذّر النشر، حاول مرة أخرى')}
   b.disabled=false};
