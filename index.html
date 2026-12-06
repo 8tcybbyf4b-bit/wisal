@@ -75,6 +75,10 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 .cm{padding:8px 0;font-size:13px}.cm.rp{margin-inline-start:22px;border-inline-start:2px solid var(--border);padding-inline-start:10px}
 .cm .pt{margin:2px 0}.cm .acts{gap:14px}.cm .acts button{height:26px;font-size:12px}
 .cf{display:flex;gap:8px;margin-top:8px}.cf input{margin:0;height:44px;flex:1}.cf .pbtn{height:44px;padding:0 18px}
+.av{overflow:hidden}.av img,.big img{width:100%;height:100%;object-fit:cover}.who{cursor:pointer}
+.big{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#9b6bff,#5b2fd0);display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden;margin:0 auto 10px}
+.cnts{display:flex;justify-content:space-around;margin:14px 0;text-align:center}.cnts b{display:block;font-size:20px;color:var(--lav)}
+.nt{padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}.nt.un{font-weight:700}
 </style>
 </head>
 <body>
@@ -133,7 +137,7 @@ ${signup?'':'<button class="lnk" id="fg">نسيت كلمة المرور؟</butto
 let me=null,file=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ago(t){const s=(Date.now()-new Date(t))/1000;if(s<60)return'الآن';if(s<3600)return'قبل '+Math.floor(s/60)+' د';if(s<86400)return'قبل '+Math.floor(s/3600)+' س';return'قبل '+Math.floor(s/86400)+' يوم'}
-function shrink(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(x=>x?ok(x):no(),'image/jpeg',.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
+function shrink(f,m){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,(m||1280)/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(x=>x?ok(x):no(),'image/jpeg',.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
 
 function cnt(card){card.querySelector('[data-a=cm] span').textContent=card.querySelectorAll('.cm').length}
 async function cmts(card,id,keep){let box=card.querySelector('.cmt');if(box&&!keep){box.remove();return}
@@ -144,15 +148,15 @@ async function cmts(card,id,keep){let box=card.querySelector('.cmt');if(box&&!ke
  const one=(c,r)=>`<div class="cm${r?' rp':''}" data-cid="${c.id}"><b class="ltr">@${esc((c.profiles||{}).username)}</b> <span class="pu">${ago(c.created_at)}</span><div class="pt">${esc(c.content)}</div><div class="acts" style="margin:0">${r?'':'<button data-a="rp">رد</button>'}${c.user_id===me.id?'<button data-a="dc">حذف</button>':''}</div></div>`;
  box.innerHTML=data.filter(c=>!c.parent_id).map(c=>one(c,0)+data.filter(x=>x.parent_id===c.id).map(x=>one(x,1)).join('')).join('')+`<div class="cf"><input class="ci" maxlength="500" placeholder="اكتب تعليقاً..."><button class="pri pbtn" data-a="cs">إرسال</button></div>`}
 async function saved(){app.innerHTML=`<div class="top"><div class="brand">المحفوظات</div><div class="tb"><button id="bk4">رجوع</button></div></div><div id="sl"><p class="tag">جاري التحميل...</p></div>`;$('#bk4').onclick=()=>home(me);
- const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name))').eq('user_id',me.id).order('created_at',{ascending:false});
+ const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url))').eq('user_id',me.id).order('created_at',{ascending:false});
  const l=(data||[]).filter(x=>x.posts);
  $('#sl').innerHTML=l.length?l.map(x=>{const p=x.posts,pr=p.profiles||{};return `<div class="pcard" data-id="${p.id}"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${ago(p.created_at)}</span></div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button class="us">إزالة من المحفوظات</button></div></div>`}).join(''):'<p class="tag">ما حفظت شيئاً بعد</p>';
  $('#sl').onclick=async e=>{const b=e.target.closest('.us');if(!b)return;const c=b.closest('.pcard');const{error}=await db.from('saves').delete().eq('post_id',c.dataset.id).eq('user_id',me.id);if(error)return msg('تعذّر تنفيذ الإجراء');c.remove()}}
 async function load(){
  const box=$('#feed');
  const sel=x=>db.from('posts').select(x).order('created_at',{ascending:false}).limit(50);
- let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name),post_likes(count),comments(count)'),warn='';
- if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name)')}
+ let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url),post_likes(count),comments(count)'),warn='';
+ if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url)')}
  const{data,error}=r;
  if(error){box.innerHTML='<p class="tag">تعذّر تحميل المنشورات</p><p class="small ltr">'+esc(error.message)+'</p>';return}
  const{data:lk}=await db.from('post_likes').select('post_id').eq('user_id',me.id);
@@ -163,7 +167,7 @@ async function load(){
  const tl=id=>(tg[id]||[]).slice(0,3).map(t=>`<div class="tip">💎 @${esc((t.profiles||{}).username)} · ${t.amount} رصيد${t.comment?' — '+esc(t.comment):''}</div>`).join('');
  if(!data.length){box.innerHTML='<p class="tag">لا توجد منشورات بعد، كن أول من ينشر!</p>';return}
  box.innerHTML=(warn?`<p class="small ltr">${esc(warn)}</p>`:'')+data.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم',c=p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0,on=mine.has(p.id);
-  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av">${esc(n[0]||'?')}</div><div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button></div>${tl(p.id)}</div>`}).join('')}
+  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av who" data-uid="${p.user_id}">${avt(pr,n)}</div><div><div class="pn who" data-uid="${p.user_id}">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button></div>${tl(p.id)}</div>`}).join('')}
 
 const ROLES={verification:'توثيق المشاهير',communities:'مراقبة المجتمعات',accounts:'الحسابات والشحن',ban_review:'مراجعة حظر الحسابات'};
 const PERMS={verify_review:'مراجعة طلبات التوثيق',community_review:'مراجعة المجتمعات المبلّغ عنها',community_ban:'حظر المجتمعات',payments_view:'عرض سجلات الشحن',bans_view:'عرض الحسابات المحظورة',bans_recommend:'رفع توصيات الحظر'};
@@ -218,13 +222,50 @@ async function admin(){
  const lg=await db.from('audit_log').select('action,target,reason,created_at,profiles(username)').order('created_at',{ascending:false}).limit(50);
  $('#lg').innerHTML=(lg.data&&lg.data.length)?lg.data.map(l=>`<div class="lg">@${esc((l.profiles||{}).username)} · ${ago(l.created_at)}<br><span class="ltr" style="display:block;text-align:right">${esc(l.target)}</span>السبب: ${esc(l.reason)}</div>`).join(''):'<p class="tag">لا توجد إجراءات بعد</p>'}
 
+const avt=(pr,n)=>pr&&pr.avatar_url?`<img src="${esc(pr.avatar_url)}">`:esc((n||'?')[0]);
+const NT={like:'أعجب بمنشورك',comment:'علّق على منشورك',reply:'ردّ على تعليقك',tip:'دعمك بـ',follow:'بدأ بمتابعتك'};
+async function notifs(){
+ app.innerHTML=`<div class="top"><div class="brand">الإشعارات</div><div class="tb"><button id="bk7">رجوع</button></div></div><div id="nl"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk7').onclick=()=>home(me);
+ const{data}=await db.from('notifications').select('id,kind,ref,read,created_at,profiles(username)').eq('user_id',me.id).order('created_at',{ascending:false}).limit(50);
+ $('#nl').innerHTML=(data&&data.length)?data.map(x=>`<div class="nt${x.read?'':' un'}"><span class="ltr">@${esc((x.profiles||{}).username)}</span> ${NT[x.kind]||''}${x.kind==='tip'?' '+esc(x.ref)+' رصيد':''} <span class="pu">· ${ago(x.created_at)}</span></div>`).join(''):'<p class="tag">لا توجد إشعارات</p>';
+ await db.from('notifications').update({read:true}).eq('user_id',me.id).eq('read',false)}
+async function profile(uid){
+ app.innerHTML=`<div class="top"><div class="brand">الملف الشخصي</div><div class="tb"><button id="bk5">رجوع</button></div></div><div id="pb2"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk5').onclick=()=>home(me);
+ const q=(c,v)=>db.from('follows').select('*',{count:'exact',head:true}).eq(c,v);
+ const[pr,a,b,f,ps,pc]=await Promise.all([db.from('profiles').select('username,full_name,bio,avatar_url').eq('id',uid).maybeSingle(),q('following',uid),q('follower',uid),
+  db.from('follows').select('follower').eq('follower',me.id).eq('following',uid).maybeSingle(),
+  db.from('posts').select('id,content,image_url,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(30),
+  db.from('posts').select('*',{count:'exact',head:true}).eq('user_id',uid)]);
+ const p=pr.data;if(!p){$('#pb2').innerHTML='<p class="tag">الحساب غير موجود</p>';return}
+ const n=p.full_name||p.username,mine=uid===me.id;let fc=a.count||0,fo=!!f.data;
+ $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
+ <div class="cnts"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div>
+ ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button>`}</div>
+ ${(ps.data&&ps.data.length)?ps.data.map(x=>`<div class="pcard">${x.content?`<div class="pt">${esc(x.content)}</div>`:''}${x.image_url?`<img class="pi" loading="lazy" src="${esc(x.image_url)}">`:''}<div class="pu" style="margin-top:6px">${ago(x.created_at)}</div></div>`).join(''):'<p class="tag">لا توجد منشورات</p>'}`;
+ if(mine)$('#st').onclick=settings;else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
+async function settings(){
+ const{data:p}=await db.from('profiles').select('full_name,bio').eq('id',me.id).maybeSingle();
+ app.innerHTML=`<div class="top"><div class="brand">الإعدادات</div><div class="tb"><button id="bk6">رجوع</button></div></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">الملف الشخصي</div><input id="sn" maxlength="40" placeholder="الاسم" value="${esc((p||{}).full_name)}"><textarea id="sb" maxlength="160" placeholder="نبذة عنك" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px">${esc((p||{}).bio)}</textarea><label class="pick" style="display:block;margin-bottom:10px">📷 صورة الحساب<input id="sa2" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="ss" style="width:100%">حفظ</button></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">كلمة المرور</div><input id="np" type="password" placeholder="كلمة مرور جديدة (8 أحرف على الأقل)" autocomplete="new-password"><button class="pri pbtn" id="sp" style="width:100%">تغيير</button></div>
+ <button class="out" id="so">تسجيل الخروج</button>`;
+ $('#bk6').onclick=()=>profile(me.id);
+ $('#ss').onclick=async()=>{const b=$('#ss');b.disabled=true;const u={full_name:$('#sn').value.trim()||undefined,bio:$('#sb').value.trim()||null},f=$('#sa2').files[0];
+  try{if(f){const blob=await shrink(f,400),path=me.id+'/avatar_'+Date.now()+'.jpg',x=await db.storage.from('posts').upload(path,blob,{contentType:'image/jpeg'});if(x.error)throw x.error;u.avatar_url=db.storage.from('posts').getPublicUrl(path).data.publicUrl}
+   const r=await db.from('profiles').update(u).eq('id',me.id);if(r.error)throw r.error;msg('تم الحفظ');profile(me.id)}catch(e){msg('تعذّر الحفظ')}
+  b.disabled=false};
+ $('#sp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return msg('كلمة المرور 8 أحرف على الأقل');const{error}=await db.auth.updateUser({password:v});msg(error?'تعذّر التغيير':'تم تغيير كلمة المرور');if(!error)$('#np').value=''};
+ $('#so').onclick=()=>db.auth.signOut()}
+
 async function home(user){
  me=user;file=null;
- app.innerHTML=`<div class="top"><div class="brand">Wisal</div><div class="tb"><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="lo">خروج</button></div></div>
+ app.innerHTML=`<div class="top"><div class="brand">Wisal</div><div class="tb"><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="pf">حسابي</button></div></div>
  <div class="comp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
- $('#lo').onclick=()=>db.auth.signOut();$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;
+ $('#nt').onclick=notifs;$('#pf').onclick=()=>profile(me.id);db.from('notifications').select('*',{count:'exact',head:true}).eq('user_id',me.id).eq('read',false).then(({count})=>{if(count)$('#nt').textContent='🔔 '+count});$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;
  $('#fl').onchange=e=>{file=e.target.files[0]||null;const pv=$('#pv');if(file){pv.src=URL.createObjectURL(file);pv.hidden=false}else pv.hidden=true};
  $('#pb').onclick=async()=>{const text=$('#tx').value.trim();if(!text&&!file)return msg('اكتب شيئاً أو أضف صورة');
   const b=$('#pb');b.disabled=true;let image_url=null;
@@ -235,7 +276,7 @@ async function home(user){
    $('#tx').value='';file=null;$('#fl').value='';$('#pv').hidden=true;await load()
   }catch(x){msg('تعذّر النشر، حاول مرة أخرى')}
   b.disabled=false};
- $('#feed').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const card=b.closest('.pcard'),id=card.dataset.id,a=b.dataset.a;
+ $('#feed').onclick=async e=>{const w=e.target.closest('.who');if(w)return profile(w.dataset.uid);const b=e.target.closest('button[data-a]');if(!b)return;const card=b.closest('.pcard'),id=card.dataset.id,a=b.dataset.a;
   if(a==='like'){const on=b.classList.contains('on'),sp=b.querySelector('span');b.disabled=true;
    const r=on?await db.from('post_likes').delete().eq('post_id',id).eq('user_id',me.id):await db.from('post_likes').insert({post_id:id,user_id:me.id});
    b.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');
