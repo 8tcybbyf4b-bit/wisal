@@ -40,6 +40,41 @@ h2{text-align:center;font-size:22px;margin:22px 0}
 .back{background:none;width:40px;height:40px;font-size:24px;align-self:flex-start}
 #msg{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#2a1d5c;border:1px solid var(--border);padding:12px 18px;border-radius:14px;max-width:90%;font-size:14px;display:none;text-align:center}
 .small{color:var(--muted);font-size:11px;text-align:center;margin-top:16px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.brand{font-family:system-ui,sans-serif;font-size:26px;font-weight:800;color:var(--lav);text-shadow:0 0 14px var(--violet)}
+.tb{display:flex;gap:8px}
+.tb button{width:auto;height:36px;padding:0 14px;font-size:14px;font-weight:500;background:var(--card);border:1px solid var(--border);border-radius:18px}
+.comp,.pcard{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:14px;margin-bottom:14px}
+textarea{width:100%;min-height:70px;background:transparent;border:0;outline:0;color:#fff;font:inherit;font-size:16px;resize:none}
+textarea::placeholder{color:var(--muted)}
+.pv{width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin:8px 0}
+.pv[hidden]{display:none}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.pick{color:var(--lav);font-size:14px;cursor:pointer}
+.pbtn{width:auto;height:40px;padding:0 26px;font-size:15px;border-radius:20px}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#9b6bff,#5b2fd0);display:grid;place-items:center;font-weight:800;flex:none}
+.pn{font-weight:700;font-size:15px}
+.pu{color:var(--muted);font-size:12px}
+.pt{white-space:pre-wrap;word-break:break-word;line-height:1.6;margin:4px 0}
+.pi{width:100%;border-radius:14px;margin-top:8px;display:block}
+.acts{display:flex;gap:18px;margin-top:10px}
+.acts button,.del{width:auto;height:34px;padding:0;background:none;color:var(--muted);font-size:14px;font-weight:500}
+.acts button.on{color:#ff6b9a}
+.del{margin-inline-start:auto;font-size:12px}
+select{width:100%;height:54px;background:var(--card);border:1px solid var(--border);border-radius:18px;color:#fff;padding:0 14px;font:inherit;font-size:16px;margin-bottom:12px}
+.ck{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px}
+.ck input{width:auto;height:auto;margin:0}
+.lg{font-size:12px;color:var(--muted);padding:8px 0;border-bottom:1px solid var(--border);word-break:break-word}
+.tip{font-size:13px;color:var(--lav);padding:6px 10px;margin-top:6px;background:rgba(139,92,246,.12);border-radius:12px;word-break:break-word}
+.wc{display:flex;gap:10px}.wc>div{flex:1;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;text-align:center}
+.wc b{display:block;font-size:24px;color:var(--lav)}
+.tb{flex-wrap:wrap;justify-content:flex-end}
+.acts button[data-a=sv].on{color:var(--lav)}
+.cmt{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
+.cm{padding:8px 0;font-size:13px}.cm.rp{margin-inline-start:22px;border-inline-start:2px solid var(--border);padding-inline-start:10px}
+.cm .pt{margin:2px 0}.cm .acts{gap:14px}.cm .acts button{height:26px;font-size:12px}
+.cf{display:flex;gap:8px;margin-top:8px}.cf input{margin:0;height:44px;flex:1}.cf .pbtn{height:44px;padding:0 18px}
 </style>
 </head>
 <body>
@@ -95,16 +130,133 @@ ${signup?'':'<button class="lnk" id="fg">نسيت كلمة المرور؟</butto
   if(r.error)return msg(err(r.error));
   if(signup){msg('أرسلنا رابط التحقق إلى بريدك. افتحه ثم سجّل الدخول');auth(false)}}}
 
-async function home(user){const{data}=await db.from('profiles').select('username,full_name').eq('id',user.id).maybeSingle();
- const meta=user.user_metadata||{};
- const name=(data&&data.full_name)||meta.full_name||meta.name||'';
- const uname=(data&&data.username)||(user.email||'').split('@')[0];
- app.innerHTML=`<div class="sp"></div>${logo(80)}<h2>أهلاً ${name}</h2><p class="tag ltr" style="text-align:center">@${uname}</p>
- <p class="tag" style="margin-top:18px">تم تسجيل دخولك بنجاح. الرئيسية والمنشورات في المرحلة 2.</p><div class="sp"></div><button class="out" id="lo">تسجيل الخروج</button>`;
- $('#lo').onclick=()=>db.auth.signOut()}
+let me=null,file=null;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ago(t){const s=(Date.now()-new Date(t))/1000;if(s<60)return'الآن';if(s<3600)return'قبل '+Math.floor(s/60)+' د';if(s<86400)return'قبل '+Math.floor(s/3600)+' س';return'قبل '+Math.floor(s/86400)+' يوم'}
+function shrink(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(x=>x?ok(x):no(),'image/jpeg',.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
 
-db.auth.onAuthStateChange((ev,s)=>{s?home(s.user):welcome()});
+function cnt(card){card.querySelector('[data-a=cm] span').textContent=card.querySelectorAll('.cm').length}
+async function cmts(card,id,keep){let box=card.querySelector('.cmt');if(box&&!keep){box.remove();return}
+ if(!box){box=document.createElement('div');box.className='cmt';card.appendChild(box);box.innerHTML='<p class="small">جاري التحميل...</p>'}
+ delete box.dataset.rp;
+ const{data,error}=await db.from('comments').select('id,user_id,parent_id,content,created_at,profiles(username)').eq('post_id',id).order('created_at').limit(300);
+ if(error){box.innerHTML='<p class="small">تعذّر تحميل التعليقات</p>';return}
+ const one=(c,r)=>`<div class="cm${r?' rp':''}" data-cid="${c.id}"><b class="ltr">@${esc((c.profiles||{}).username)}</b> <span class="pu">${ago(c.created_at)}</span><div class="pt">${esc(c.content)}</div><div class="acts" style="margin:0">${r?'':'<button data-a="rp">رد</button>'}${c.user_id===me.id?'<button data-a="dc">حذف</button>':''}</div></div>`;
+ box.innerHTML=data.filter(c=>!c.parent_id).map(c=>one(c,0)+data.filter(x=>x.parent_id===c.id).map(x=>one(x,1)).join('')).join('')+`<div class="cf"><input class="ci" maxlength="500" placeholder="اكتب تعليقاً..."><button class="pri pbtn" data-a="cs">إرسال</button></div>`}
+async function saved(){app.innerHTML=`<div class="top"><div class="brand">المحفوظات</div><div class="tb"><button id="bk4">رجوع</button></div></div><div id="sl"><p class="tag">جاري التحميل...</p></div>`;$('#bk4').onclick=()=>home(me);
+ const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles(username,full_name))').eq('user_id',me.id).order('created_at',{ascending:false});
+ const l=(data||[]).filter(x=>x.posts);
+ $('#sl').innerHTML=l.length?l.map(x=>{const p=x.posts,pr=p.profiles||{};return `<div class="pcard" data-id="${p.id}"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${ago(p.created_at)}</span></div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button class="us">إزالة من المحفوظات</button></div></div>`}).join(''):'<p class="tag">ما حفظت شيئاً بعد</p>';
+ $('#sl').onclick=async e=>{const b=e.target.closest('.us');if(!b)return;const c=b.closest('.pcard');const{error}=await db.from('saves').delete().eq('post_id',c.dataset.id).eq('user_id',me.id);if(error)return msg('تعذّر تنفيذ الإجراء');c.remove()}}
+async function load(){
+ const box=$('#feed');
+ const{data,error}=await db.from('posts').select('id,user_id,content,image_url,created_at,profiles(username,full_name),post_likes(count),comments(count)').order('created_at',{ascending:false}).limit(50);
+ if(error){box.innerHTML='<p class="tag">تعذّر تحميل المنشورات</p>';return}
+ const{data:lk}=await db.from('post_likes').select('post_id').eq('user_id',me.id);
+ const mine=new Set((lk||[]).map(x=>x.post_id));
+ const{data:tp}=await db.from('tips').select('post_id,amount,comment,profiles(username)').in('post_id',data.map(p=>p.id)).order('created_at',{ascending:false}).limit(300);
+ const{data:sv}=await db.from('saves').select('post_id').eq('user_id',me.id);const sset=new Set((sv||[]).map(x=>x.post_id));
+ const tg={};(tp||[]).forEach(t=>(tg[t.post_id]=tg[t.post_id]||[]).push(t));
+ const tl=id=>(tg[id]||[]).slice(0,3).map(t=>`<div class="tip">💎 @${esc((t.profiles||{}).username)} · ${t.amount} رصيد${t.comment?' — '+esc(t.comment):''}</div>`).join('');
+ if(!data.length){box.innerHTML='<p class="tag">لا توجد منشورات بعد، كن أول من ينشر!</p>';return}
+ box.innerHTML=data.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم',c=p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0,on=mine.has(p.id);
+  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av">${esc(n[0]||'?')}</div><div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button></div>${tl(p.id)}</div>`}).join('')}
+
+const ROLES={verification:'توثيق المشاهير',communities:'مراقبة المجتمعات',accounts:'الحسابات والشحن',ban_review:'مراجعة حظر الحسابات'};
+const PERMS={verify_review:'مراجعة طلبات التوثيق',community_review:'مراجعة المجتمعات المبلّغ عنها',community_ban:'حظر المجتمعات',payments_view:'عرض سجلات الشحن',bans_view:'عرض الحسابات المحظورة',bans_recommend:'رفع توصيات الحظر'};
+const DEF={verification:['verify_review'],communities:['community_review','community_ban'],accounts:['payments_view'],ban_review:['bans_view','bans_recommend']};
+async function setStaff(u,role,perms,active){const reason=prompt('سبب الإجراء (إجباري):');if(!reason||!reason.trim())return msg('لازم تكتب السبب');
+ const{error}=await db.rpc('admin_set_staff',{p_username:u,p_role:role,p_perms:perms,p_active:active,p_reason:reason.trim()});
+ if(error){const m=error.message||'';return msg(m.includes('not found')?'اسم المستخدم غير موجود':m.includes('yourself')?'لا يمكنك تعديل نفسك':m.includes('owner')?'لا يمكن تعديل المالك':'تعذّر تنفيذ الإجراء')}
+ msg('تم الحفظ');admin()}
+const KIND={topup:'شحن',tip_sent:'دعم مُرسل',tip_received:'دعم مستلم',withdraw_request:'طلب سحب',withdraw_paid:'تم التحويل',withdraw_rejected:'سحب مرفوض (رجعت الأرباح)'};
+const ST={pending:'قيد المراجعة',paid:'تم التحويل',rejected:'مرفوض'};
+async function wallet(){
+ app.innerHTML=`<div class="top"><div class="brand">المحفظة</div><div class="tb"><button id="bk3">رجوع</button></div></div><div id="wb"><p class="tag">جاري التحميل...</p></div>`;
+ $('#bk3').onclick=()=>home(me);
+ const[w,wd,tx]=await Promise.all([db.from('wallets').select('balance,earnings').eq('user_id',me.id).maybeSingle(),
+  db.from('withdrawals').select('units,net,status,created_at').eq('user_id',me.id).order('created_at',{ascending:false}).limit(10),
+  db.from('wallet_tx').select('kind,amount,created_at').eq('user_id',me.id).order('created_at',{ascending:false}).limit(20)]);
+ const b=(w.data||{}).balance||0,e=(w.data||{}).earnings||0;
+ $('#wb').innerHTML=`<div class="wc"><div>رصيدي<b>${b}</b><span class="pu">للدعم والاشتراكات</span></div><div>أرباحي<b>${e}</b><span class="pu">≈ ${(e*0.8).toFixed(2)} ريال</span></div></div>
+ <div class="comp" style="margin-top:14px"><div class="pn">الشحن</div><p class="small" style="text-align:right">1 رصيد = 2 ريال، من 10 إلى 50,000 ريال. يتفعّل بعد ربط بوابة الدفع.</p></div>
+ <div class="comp"><div class="pn">سحب الأرباح</div><p class="small" style="text-align:right">1 رصيد = 0.8 ريال عند السحب. أقل سحب 1000 ريال (1250 رصيد). رسوم التحويل 1.50 ريال تُخصم منك.</p>
+ <input id="wu" type="number" inputmode="numeric" placeholder="عدد الرصيد المراد سحبه"><button class="pri pbtn" id="wr" style="width:100%">طلب سحب</button></div>
+ <h2>طلبات السحب</h2>${(wd.data&&wd.data.length)?wd.data.map(x=>`<div class="lg">${x.units} رصيد · تستلم ${x.net} ريال · ${ST[x.status]} · ${ago(x.created_at)}</div>`).join(''):'<p class="tag">لا توجد طلبات</p>'}
+ <h2>سجل العمليات</h2>${(tx.data&&tx.data.length)?tx.data.map(x=>`<div class="lg">${KIND[x.kind]||x.kind} · ${x.amount>0?'+':''}${x.amount} رصيد · ${ago(x.created_at)}</div>`).join(''):'<p class="tag">لا توجد عمليات</p>'}`;
+ $('#wr').onclick=async()=>{const n=parseInt($('#wu').value,10);if(!n||n<1250)return msg('أقل سحب 1250 رصيد (1000 ريال)');
+  if(!confirm('سحب '+n+' رصيد: تستلم '+(n*0.8-1.5).toFixed(2)+' ريال بعد رسوم 1.50. تأكيد؟'))return;
+  const{error}=await db.rpc('request_withdrawal',{p_units:n});
+  if(error){const m=error.message||'';return msg(m.includes('earnings')?'أرباحك غير كافية':m.includes('minimum')?'أقل سحب 1000 ريال':'تعذّر الطلب')}
+  msg('تم إرسال طلب السحب للمراجعة');wallet()}}
+async function admin(){
+ app.innerHTML=`<div class="top"><div class="brand">الإدارة</div><div class="tb"><button id="bk2">رجوع</button></div></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">إضافة موظف</div><input id="su2" class="ltr" placeholder="اسم مستخدم الموظف" autocapitalize="none">
+ <select id="sr">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
+ <button class="pri pbtn" id="sa" style="width:100%">إضافة</button><p class="small">يجب أن يكون الموظف مسجّلاً في وِصال أولاً</p></div>
+ <h2>طلبات السحب</h2><div id="wds"></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">منح رصيد تجريبي (إلى حين ربط الدفع)</div><input id="gu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><input id="gn" type="number" inputmode="numeric" placeholder="عدد الرصيد (5 إلى 25000)"><button class="pri pbtn" id="gb" style="width:100%">منح</button></div>
+ <div id="stf"><p class="tag">جاري التحميل...</p></div><h2>سجل الإجراءات</h2><div id="lg"></div>`;
+ $('#bk2').onclick=()=>home(me);
+ $('#gb').onclick=async()=>{const u=$('#gu').value.trim().replace(/^@/,''),n=parseInt($('#gn').value,10);if(!u||!n)return msg('اكتب المستخدم والكمية');
+  const r=prompt('سبب الإجراء (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
+  const{error}=await db.rpc('admin_grant_balance',{p_username:u,p_units:n,p_reason:r.trim()});msg(error?'تعذّر المنح، تأكد من الاسم والكمية':'تم المنح');if(!error)admin()};
+ const pw=await db.from('withdrawals').select('id,units,net,created_at,profiles(username)').eq('status','pending').order('created_at');
+ $('#wds').innerHTML=(pw.data&&pw.data.length)?pw.data.map(x=>`<div class="pcard"><div class="pn ltr" style="text-align:right">@${esc((x.profiles||{}).username)}</div><div class="pu">${x.units} رصيد · يُحوَّل ${x.net} ريال · ${ago(x.created_at)}</div><div class="row"><button class="pri pbtn rv" data-id="${x.id}" data-s="paid">تم التحويل</button><button class="pbtn rv out" data-id="${x.id}" data-s="rejected">رفض</button></div></div>`).join(''):'<p class="tag">لا توجد طلبات معلّقة</p>';
+ $('#wds').onclick=async e=>{const b=e.target.closest('.rv');if(!b)return;const r=prompt('سبب الإجراء (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
+  const{error}=await db.rpc('admin_review_withdrawal',{p_id:+b.dataset.id,p_status:b.dataset.s,p_reason:r.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)admin()};
+ $('#sa').onclick=()=>{const u=$('#su2').value.trim().replace(/^@/,'');if(!u)return msg('اكتب اسم المستخدم');const r=$('#sr').value;setStaff(u,r,DEF[r],true)};
+ const{data}=await db.from('staff').select('role,perms,active,profiles(username,full_name)').neq('role','owner').order('created_at',{ascending:false});
+ $('#stf').innerHTML=(data&&data.length)?data.map(x=>{const pr=x.profiles||{};return `<div class="pcard" data-u="${esc(pr.username)}" data-r="${x.role}"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)}</span></div><div class="pu" style="margin-bottom:6px">${ROLES[x.role]}</div>
+ ${Object.keys(PERMS).map(k=>`<label class="ck"><input type="checkbox" value="${k}" ${(x.perms||[]).includes(k)?'checked':''}>${PERMS[k]}</label>`).join('')}
+ <label class="ck"><input type="checkbox" class="ac" ${x.active?'checked':''}>الحساب فعّال</label><button class="pri pbtn sv" style="width:100%;margin-top:8px">حفظ</button></div>`}).join(''):'<p class="tag">لا يوجد موظفون بعد</p>';
+ $('#stf').onclick=e=>{const b=e.target.closest('.sv');if(!b)return;const c=b.closest('.pcard');
+  setStaff(c.dataset.u,c.dataset.r,[...c.querySelectorAll('input[value]:checked')].map(i=>i.value),c.querySelector('.ac').checked)};
+ const lg=await db.from('audit_log').select('action,target,reason,created_at,profiles(username)').order('created_at',{ascending:false}).limit(50);
+ $('#lg').innerHTML=(lg.data&&lg.data.length)?lg.data.map(l=>`<div class="lg">@${esc((l.profiles||{}).username)} · ${ago(l.created_at)}<br><span class="ltr" style="display:block;text-align:right">${esc(l.target)}</span>السبب: ${esc(l.reason)}</div>`).join(''):'<p class="tag">لا توجد إجراءات بعد</p>'}
+
+async function home(user){
+ me=user;file=null;
+ app.innerHTML=`<div class="top"><div class="brand">Wisal</div><div class="tb"><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="lo">خروج</button></div></div>
+ <div class="comp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
+ <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
+ <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
+ $('#lo').onclick=()=>db.auth.signOut();$('#rf').onclick=load;$('#wl').onclick=wallet;$('#sd').onclick=saved;
+ $('#fl').onchange=e=>{file=e.target.files[0]||null;const pv=$('#pv');if(file){pv.src=URL.createObjectURL(file);pv.hidden=false}else pv.hidden=true};
+ $('#pb').onclick=async()=>{const text=$('#tx').value.trim();if(!text&&!file)return msg('اكتب شيئاً أو أضف صورة');
+  const b=$('#pb');b.disabled=true;let image_url=null;
+  try{if(file){const blob=await shrink(file),path=me.id+'/'+Date.now()+'.jpg';
+    const u=await db.storage.from('posts').upload(path,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;
+    image_url=db.storage.from('posts').getPublicUrl(path).data.publicUrl}
+   const r=await db.from('posts').insert({user_id:me.id,content:text||null,image_url});if(r.error)throw r.error;
+   $('#tx').value='';file=null;$('#fl').value='';$('#pv').hidden=true;await load()
+  }catch(x){msg('تعذّر النشر، حاول مرة أخرى')}
+  b.disabled=false};
+ $('#feed').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const card=b.closest('.pcard'),id=card.dataset.id,a=b.dataset.a;
+  if(a==='like'){const on=b.classList.contains('on'),sp=b.querySelector('span');b.disabled=true;
+   const r=on?await db.from('post_likes').delete().eq('post_id',id).eq('user_id',me.id):await db.from('post_likes').insert({post_id:id,user_id:me.id});
+   b.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');
+   b.classList.toggle('on',!on);sp.textContent=Math.max(0,+sp.textContent+(on?-1:1));b.firstChild.textContent=on?'♡ ':'♥ '}
+  if(a==='del'){if(!confirm('حذف هذا المنشور؟'))return;const{error}=await db.from('posts').delete().eq('id',id);if(error)return msg('تعذّر الحذف');card.remove()}
+  if(a==='cm')return cmts(card,id);
+  if(a==='sv'){const on=b.classList.contains('on');b.disabled=true;const r=on?await db.from('saves').delete().eq('post_id',id).eq('user_id',me.id):await db.from('saves').insert({post_id:id,user_id:me.id});b.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');b.classList.toggle('on',!on);b.textContent=on?'حفظ':'محفوظ';return}
+  if(a==='rp'){const bx=card.querySelector('.cmt'),cm=b.closest('.cm'),i=bx.querySelector('.ci');bx.dataset.rp=cm.dataset.cid;i.placeholder='رد على '+cm.querySelector('b').textContent;i.focus();return}
+  if(a==='dc'){if(!confirm('حذف التعليق؟'))return;const{error}=await db.from('comments').delete().eq('id',b.closest('.cm').dataset.cid);if(error)return msg('تعذّر الحذف');await cmts(card,id,1);return cnt(card)}
+  if(a==='cs'){const bx=card.querySelector('.cmt'),t=bx.querySelector('.ci').value.trim();if(!t)return;b.disabled=true;const{error}=await db.from('comments').insert({post_id:id,user_id:me.id,parent_id:bx.dataset.rp?+bx.dataset.rp:null,content:t});b.disabled=false;if(error)return msg('تعذّر الإرسال');await cmts(card,id,1);return cnt(card)}
+  if(a==='tip'){const n=parseInt(prompt('كم رصيد تبي تدعم؟'),10);if(!n||n<1)return;const c=(prompt('تعليق مع الدعم (اختياري):')||'').trim().slice(0,200);
+   const{error}=await db.rpc('send_tip',{p_post:id,p_units:n,p_comment:c});
+   if(error){const m=error.message||'';return msg(m.includes('balance')?'رصيدك غير كافٍ':m.includes('yourself')?'لا يمكنك دعم منشورك':'تعذّر الدعم')}
+   msg('تم إرسال الدعم');return load()}
+  if(a==='share'){const t=card.querySelector('.pt'),text=t?t.textContent:'منشور على وِصال',url=location.origin+location.pathname;
+   if(navigator.share)navigator.share({text,url}).catch(()=>{});else{try{await navigator.clipboard.writeText(url);msg('تم نسخ الرابط')}catch(x){msg(url)}}}};
+ db.from('staff').select('role,active').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active&&data.role==='owner'){const b=document.createElement('button');b.textContent='الإدارة';b.onclick=admin;$('.tb').prepend(b)}});
+ load()}
+
+let cur=null;
+db.auth.onAuthStateChange((ev,s)=>{if(s){if(cur!==s.user.id){cur=s.user.id;home(s.user)}}else{cur=null;welcome()}});
 db.auth.getSession().then(({data})=>{if(!data.session)welcome()});
+(function(){const p=new URLSearchParams(location.search+'&'+location.hash.replace('#',''));const d=p.get('error_description');
+ if(d){setTimeout(()=>{msg('خطأ: '+d);clearTimeout(msg.t);msg.t=setTimeout(()=>$('#msg').style.display='none',30000)},400);history.replaceState(null,'',location.pathname)}})();
 </script>
 </body>
 </html>
