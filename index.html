@@ -341,12 +341,12 @@ async function inbox(){
  <div class="comp"><input id="nu" class="ltr" placeholder="مراسلة بواسطة اسم المستخدم" autocapitalize="none"><button class="pri pbtn" id="ng" style="width:100%">فتح محادثة</button></div><div id="il"><p class="tag">جاري التحميل...</p></div>`;
  $('#bk10').onclick=()=>home(me);
  $('#ng').onclick=async()=>{const v=$('#nu').value.trim().replace(/^@/,'');if(!v)return;const{data}=await db.from('profiles').select('id').ilike('username',v).maybeSingle();if(!data)return msg('اسم المستخدم غير موجود');if(data.id===me.id)return msg('لا يمكنك مراسلة نفسك');chat(data.id)};
- const{data}=await db.from('messages').select('sender,receiver,body,image_path,read,created_at').or(`sender.eq.${me.id},receiver.eq.${me.id}`).order('created_at',{ascending:false}).limit(300);
+ const{data}=await db.from('messages').select('sender,receiver,body,image_path,audio_path,read,created_at').or(`sender.eq.${me.id},receiver.eq.${me.id}`).order('created_at',{ascending:false}).limit(300);
  const cv={};(data||[]).forEach(m=>{const o=m.sender===me.id?m.receiver:m.sender;if(!cv[o])cv[o]={last:m,un:0};if(m.receiver===me.id&&!m.read)cv[o].un++});
  const ids=Object.keys(cv),pr={};
  if(ids.length){const r=await db.from('profiles').select('id,username,full_name,avatar_url').in('id',ids);(r.data||[]).forEach(x=>pr[x.id]=x)}
  $('#il').innerHTML=ids.length?ids.map(id=>{const c=cv[id],p=pr[id]||{},n=p.full_name||p.username||'مستخدم';
-  return `<div class="pcard who2" data-u="${id}"><div class="ph" style="margin:0"><div class="av">${avt(p,n)}</div><div style="flex:1;min-width:0"><div class="pn">${esc(n)}${c.un?`<span class="ub">${c.un}</span>`:''}</div><div class="pu" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.last.sender===me.id?'أنت: ':''}${esc(c.last.body||'📷 صورة')}</div></div><div class="pu">${ago(c.last.created_at)}</div></div></div>`}).join(''):'<p class="tag">لا توجد محادثات بعد</p>';
+  return `<div class="pcard who2" data-u="${id}"><div class="ph" style="margin:0"><div class="av">${avt(p,n)}</div><div style="flex:1;min-width:0"><div class="pn">${esc(n)}${c.un?`<span class="ub">${c.un}</span>`:''}</div><div class="pu" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.last.sender===me.id?'أنت: ':''}${esc(c.last.body||(c.last.audio_path?'🎤 رسالة صوتية':'📷 صورة'))}</div></div><div class="pu">${ago(c.last.created_at)}</div></div></div>`}).join(''):'<p class="tag">لا توجد محادثات بعد</p>';
  $('#il').onclick=e=>{const c=e.target.closest('.who2');if(c)chat(c.dataset.u)}}
 async function chat(uid){
  clearInterval(dmT);
@@ -354,16 +354,16 @@ async function chat(uid){
  let blocked=!!(await db.from('user_blocks').select('blocked').eq('blocker',me.id).eq('blocked',uid).maybeSingle()).data,fl=null,sig='';
  app.innerHTML=`<div class="top"><div class="brand" style="font-size:20px">${esc(p.full_name||p.username)}</div><div class="tb"><button id="bkm">رجوع</button><button id="bl">${blocked?'إلغاء الحظر':'حظر'}</button><button id="rp2">إبلاغ</button></div></div>
  <div id="chat" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px"></div>
- <div class="comp"><textarea id="mt" maxlength="1000" placeholder="اكتب رسالة..." style="min-height:50px"></textarea><img id="mv" class="pv" hidden><div class="row"><label class="pick">📷 صورة<input id="mf" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="ms2">إرسال</button></div></div>`;
+ <div class="comp"><textarea id="mt" maxlength="1000" placeholder="اكتب رسالة..." style="min-height:50px"></textarea><img id="mv" class="pv" hidden><div class="row"><label class="pick">📷 صورة<input id="mf" type="file" accept="image/*" hidden></label><button class="out pbtn" id="mic" style="padding:0 16px">🎤</button><button class="pri pbtn" id="ms2">إرسال</button></div></div>`;
  async function draw(go){
-  const{data}=await db.from('messages').select('id,sender,body,image_path,read,created_at').or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order('created_at').limit(200);
+  const{data}=await db.from('messages').select('id,sender,body,image_path,audio_path,read,created_at').or(`and(sender.eq.${me.id},receiver.eq.${uid}),and(sender.eq.${uid},receiver.eq.${me.id})`).order('created_at').limit(200);
   const L=data||[],sg=L.length+':'+(L.length?L[L.length-1].id:0)+':'+L.filter(m=>m.read).length;
   if(L.some(m=>m.sender===uid&&!m.read))db.rpc('mark_read',{p_other:uid});
   if(sg===sig&&!go)return;sig=sg;
-  const ph=L.filter(m=>m.image_path).map(m=>m.image_path),url={};
+  const ph=L.filter(m=>m.image_path||m.audio_path).map(m=>m.image_path||m.audio_path),url={};
   if(ph.length){const r=await db.storage.from('dm').createSignedUrls(ph,3600);(r.data||[]).forEach(x=>url[x.path]=x.signedUrl)}
   const box=$('#chat');if(!box)return;
-  box.innerHTML=L.length?L.map(m=>`<div class="bb ${m.sender===me.id?'me':'th'}">${m.image_path&&url[m.image_path]?`<img src="${esc(url[m.image_path])}">`:''}${esc(m.body)}<span class="tm">${ago(m.created_at)}${m.sender===me.id?(m.read?' ✓✓':' ✓'):''}</span></div>`).join(''):'<p class="tag">ابدأ المحادثة</p>';
+  box.innerHTML=L.length?L.map(m=>`<div class="bb ${m.sender===me.id?'me':'th'}">${m.image_path&&url[m.image_path]?`<img src="${esc(url[m.image_path])}">`:''}${m.audio_path&&url[m.audio_path]?`<audio controls preload="none" src="${esc(url[m.audio_path])}" style="width:100%"></audio>`:''}${esc(m.body)}<span class="tm">${ago(m.created_at)}${m.sender===me.id?(m.read?' ✓✓':' ✓'):''}</span></div>`).join(''):'<p class="tag">ابدأ المحادثة</p>';
   if(go)window.scrollTo(0,document.body.scrollHeight)}
  $('#bkm').onclick=inbox;
  $('#bl').onclick=async()=>{if(!blocked&&!confirm('حظر هذا المستخدم؟ لن يستطيع أي منكما مراسلة الآخر.'))return;const{error}=await db.rpc(blocked?'unblock_user':'block_user',{p_user:uid});if(error)return msg('تعذّر تنفيذ الإجراء');blocked=!blocked;$('#bl').textContent=blocked?'إلغاء الحظر':'حظر';msg(blocked?'تم الحظر':'تم إلغاء الحظر')};
@@ -375,6 +375,22 @@ async function chat(uid){
    $('#mt').value='';fl=null;$('#mf').value='';$('#mv').hidden=true;await draw(true)
   }catch(x){msg((x.message||'').includes('blocked')?'لا يمكنك مراسلة هذا المستخدم':'تعذّر الإرسال')}
   b.disabled=false};
+ let rec=null,rt=null,chunks=[];
+ $('#mic').onclick=async()=>{
+  if(rec){rec.stop();return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});
+   const mt=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':(MediaRecorder.isTypeSupported('audio/webm')?'audio/webm':'');
+   rec=new MediaRecorder(st,mt?{mimeType:mt}:{});chunks=[];let sec=0;
+   $('#mic').textContent='⏹ 0';
+   rt=setInterval(()=>{sec++;$('#mic').textContent='⏹ '+sec;if(sec>=120)rec.stop()},1000);
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   rec.onstop=async()=>{clearInterval(rt);st.getTracks().forEach(t=>t.stop());const type=rec.mimeType||mt||'audio/mp4';rec=null;const mb=$('#mic');if(!mb)return;mb.textContent='🎤';
+    if(sec<1)return;const blob=new Blob(chunks,{type}),ext=type.includes('webm')?'webm':'m4a',pa=me.id+'/'+Date.now()+'.'+ext;mb.disabled=true;
+    try{const u=await db.storage.from('dm').upload(pa,blob,{contentType:type.split(';')[0]});if(u.error)throw u.error;
+     const{error}=await db.rpc('send_message',{p_to:uid,p_body:null,p_image:null,p_audio:pa});if(error)throw error;await draw(true)
+    }catch(x){msg((x.message||'').includes('blocked')?'لا يمكنك مراسلة هذا المستخدم':'تعذّر إرسال الرسالة الصوتية')}
+    mb.disabled=false};
+   rec.start()}catch(x){msg('اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح')}};
  await draw(true);
  dmT=setInterval(()=>{if(!$('#chat')){clearInterval(dmT);return}draw()},5000)}
 
