@@ -95,6 +95,7 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 .mcap{position:absolute;bottom:64px;left:16px;right:16px;text-align:center;background:rgba(0,0,0,.55);padding:10px;border-radius:12px;z-index:2}
 #md{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:auto;padding:0 22px;height:36px;background:rgba(0,0,0,.55);z-index:3}
 .mnx,.mpv{position:absolute;top:70px;bottom:70px;width:50%;z-index:1}.mnx{left:0}.mpv{right:0}
+.vb{color:#5ec8ff;font-size:13px}
 </style>
 </head>
 <body>
@@ -117,6 +118,7 @@ function err(e){const m=(e.message||'').toLowerCase();
  if(m.includes('already registered'))return'هذا البريد مسجّل مسبقاً';
  if(m.includes('not confirmed'))return'فعّل بريدك من الرسالة المرسلة إليك أولاً';
  if(m.includes('database error')||m.includes('username'))return'اسم المستخدم مستخدم مسبقاً';
+ if(m.includes('banned'))return'تم حظر هذا الحساب من الإدارة';
  if(m.includes('rate limit'))return'محاولات كثيرة، انتظر قليلاً ثم حاول';
  if(m.includes('password'))return'كلمة المرور يجب ألا تقل عن 8 أحرف';
  return'تعذّر إكمال العملية، حاول مرة أخرى'}
@@ -164,15 +166,15 @@ async function cmts(card,id,keep){let box=card.querySelector('.cmt');if(box&&!ke
  const one=(c,r)=>`<div class="cm${r?' rp':''}" data-cid="${c.id}"><b class="ltr">@${esc((c.profiles||{}).username)}</b> <span class="pu">${ago(c.created_at)}</span><div class="pt">${esc(c.content)}</div><div class="acts" style="margin:0">${r?'':'<button data-a="rp">رد</button>'}${c.user_id===me.id?'<button data-a="dc">حذف</button>':''}</div></div>`;
  box.innerHTML=data.filter(c=>!c.parent_id).map(c=>one(c,0)+data.filter(x=>x.parent_id===c.id).map(x=>one(x,1)).join('')).join('')+`<div class="cf"><input class="ci" maxlength="500" placeholder="اكتب تعليقاً..."><button class="pri pbtn" data-a="cs">إرسال</button></div>`}
 async function saved(){app.innerHTML=`<div class="top"><div class="brand">المحفوظات</div><div class="tb"><button id="bk4">رجوع</button></div></div><div id="sl"><p class="tag">جاري التحميل...</p></div>`;$('#bk4').onclick=()=>home(me);
- const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url))').eq('user_id',me.id).order('created_at',{ascending:false});
+ const{data}=await db.from('saves').select('post_id,posts(id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url,verified))').eq('user_id',me.id).order('created_at',{ascending:false});
  const l=(data||[]).filter(x=>x.posts);
  $('#sl').innerHTML=l.length?l.map(x=>{const p=x.posts,pr=p.profiles||{};return `<div class="pcard" data-id="${p.id}"><div class="pn">${esc(pr.full_name||pr.username)} <span class="pu ltr">@${esc(pr.username)} · ${ago(p.created_at)}</span></div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button class="us">إزالة من المحفوظات</button></div></div>`}).join(''):'<p class="tag">ما حفظت شيئاً بعد</p>';
  $('#sl').onclick=async e=>{const b=e.target.closest('.us');if(!b)return;const c=b.closest('.pcard');const{error}=await db.from('saves').delete().eq('post_id',c.dataset.id).eq('user_id',me.id);if(error)return msg('تعذّر تنفيذ الإجراء');c.remove()}}
 async function load(){
  const box=$('#feed');
  const sel=x=>{let q=db.from('posts').select(x);q=curC?q.eq('community_id',curC):q.is('community_id',null);return q.order('created_at',{ascending:false}).limit(50)};
- let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url),post_likes(count),comments(count)'),warn='';
- if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url)')}
+ let r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url,verified),post_likes(count),comments(count)'),warn='';
+ if(r.error){warn=r.error.message;r=await sel('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url,verified)')}
  const{data,error}=r;
  if(error){box.innerHTML='<p class="tag">تعذّر تحميل المنشورات</p><p class="small ltr">'+esc(error.message)+'</p>';return}
  const{data:lk}=await db.from('post_likes').select('post_id').eq('user_id',me.id);
@@ -183,7 +185,7 @@ async function load(){
  const tl=id=>(tg[id]||[]).slice(0,3).map(t=>`<div class="tip">💎 @${esc((t.profiles||{}).username)} · ${t.amount} رصيد${t.comment?' — '+esc(t.comment):''}</div>`).join('');
  if(!data.length){box.innerHTML='<p class="tag">لا توجد منشورات بعد، كن أول من ينشر!</p>';return}
  box.innerHTML=(warn?`<p class="small ltr">${esc(warn)}</p>`:'')+data.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم',c=p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0,on=mine.has(p.id);
-  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av who" data-uid="${p.user_id}">${avt(pr,n)}</div><div><div class="pn who" data-uid="${p.user_id}">${esc(n)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button>${p.user_id!==me.id?'<button data-a="rpt">إبلاغ</button>':''}</div>${tl(p.id)}</div>`}).join('')}
+  return `<div class="pcard" data-id="${p.id}"><div class="ph"><div class="av who" data-uid="${p.user_id}">${avt(pr,n)}</div><div><div class="pn who" data-uid="${p.user_id}">${esc(n)}${vb(pr)}</div><div class="pu ltr" style="text-align:right">@${esc(pr.username)} · ${ago(p.created_at)}</div></div>${p.user_id===me.id?'<button class="del" data-a="del">حذف</button>':''}</div>${p.content?`<div class="pt">${esc(p.content)}</div>`:''}${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="acts"><button data-a="like" class="${on?'on':''}">${on?'♥':'♡'} <span>${c}</span></button><button data-a="cm">💬 <span>${(p.comments&&p.comments[0])?p.comments[0].count:0}</span></button><button data-a="sv" class="${sset.has(p.id)?'on':''}">${sset.has(p.id)?'محفوظ':'حفظ'}</button><button data-a="tip">دعم</button><button data-a="share">مشاركة</button>${p.user_id!==me.id?'<button data-a="rpt">إبلاغ</button>':''}</div>${tl(p.id)}</div>`}).join('')}
 
 const ROLES={verification:'توثيق المشاهير',communities:'مراقبة المجتمعات',accounts:'الحسابات والشحن',ban_review:'مراجعة حظر الحسابات'};
 const PERMS={verify_review:'مراجعة طلبات التوثيق',community_review:'مراجعة المجتمعات المبلّغ عنها',community_ban:'حظر المجتمعات',payments_view:'عرض سجلات الشحن',bans_view:'عرض الحسابات المحظورة',bans_recommend:'رفع توصيات الحظر'};
@@ -217,10 +219,10 @@ async function admin(){
  <div class="comp"><div class="pn" style="margin-bottom:10px">إضافة موظف</div><input id="su2" class="ltr" placeholder="اسم مستخدم الموظف" autocapitalize="none">
  <select id="sr">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
  <button class="pri pbtn" id="sa" style="width:100%">إضافة</button><p class="small">يجب أن يكون الموظف مسجّلاً في وِصال أولاً</p></div>
- <h2>بلاغات المجتمعات</h2><div id="rps"></div><h2>بلاغات المنشورات</h2><div id="prs"></div><h2>طلبات السحب</h2><div id="wds"></div>
+ <h2>بلاغات المجتمعات</h2><div id="rps"></div><h2>بلاغات المنشورات</h2><div id="prs"></div><h2>طلبات التوثيق</h2><div id="vp"></div><h2>حظر الحسابات والبلاغات</h2><div id="bp"></div><h2>الحسابات والشحن</h2><div id="ap"></div><h2>طلبات السحب</h2><div id="wds"></div>
  <div class="comp"><div class="pn" style="margin-bottom:10px">منح رصيد تجريبي (إلى حين ربط الدفع)</div><input id="gu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><input id="gn" type="number" inputmode="numeric" placeholder="عدد الرصيد (5 إلى 25000)"><button class="pri pbtn" id="gb" style="width:100%">منح</button></div>
  <div id="stf"><p class="tag">جاري التحميل...</p></div><h2>سجل الإجراءات</h2><div id="lg"></div>`;
- $('#bk2').onclick=()=>home(me);reports($('#rps'),true,true);preports($('#prs'),true);
+ $('#bk2').onclick=()=>home(me);reports($('#rps'),true,true);preports($('#prs'),true);verifPanel($('#vp'));banPanel($('#bp'),true,true);acctPanel($('#ap'));
  $('#gb').onclick=async()=>{const u=$('#gu').value.trim().replace(/^@/,''),n=parseInt($('#gn').value,10);if(!u||!n)return msg('اكتب المستخدم والكمية');
   const r=prompt('سبب الإجراء (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
   const{error}=await db.rpc('admin_grant_balance',{p_username:u,p_units:n,p_reason:r.trim()});msg(error?'تعذّر المنح، تأكد من الاسم والكمية':'تم المنح');if(!error)admin()};
@@ -238,6 +240,7 @@ async function admin(){
  const lg=await db.from('audit_log').select('action,target,reason,created_at,profiles(username)').order('created_at',{ascending:false}).limit(50);
  $('#lg').innerHTML=(lg.data&&lg.data.length)?lg.data.map(l=>`<div class="lg">@${esc((l.profiles||{}).username)} · ${ago(l.created_at)}<br><span class="ltr" style="display:block;text-align:right">${esc(l.target)}</span>السبب: ${esc(l.reason)}</div>`).join(''):'<p class="tag">لا توجد إجراءات بعد</p>'}
 
+const vb=pr=>pr&&pr.verified?' <span class="vb">✔</span>':'';
 const avt=(pr,n)=>pr&&pr.avatar_url?`<img src="${esc(pr.avatar_url)}">`:esc((n||'?')[0]);
 const NT={like:'أعجب بمنشورك',comment:'علّق على منشورك',reply:'ردّ على تعليقك',tip:'دعمك بـ',follow:'بدأ بمتابعتك'};
 async function notifs(){
@@ -250,13 +253,13 @@ async function profile(uid){
  app.innerHTML=`<div class="top"><div class="brand">الملف الشخصي</div><div class="tb"><button id="bk5">رجوع</button></div></div><div id="pb2"><p class="tag">جاري التحميل...</p></div>`;
  $('#bk5').onclick=()=>home(me);
  const q=(c,v)=>db.from('follows').select('*',{count:'exact',head:true}).eq(c,v);
- const[pr,a,b,f,ps,pc]=await Promise.all([db.from('profiles').select('username,full_name,bio,avatar_url').eq('id',uid).maybeSingle(),q('following',uid),q('follower',uid),
+ const[pr,a,b,f,ps,pc]=await Promise.all([db.from('profiles').select('username,full_name,bio,avatar_url,verified').eq('id',uid).maybeSingle(),q('following',uid),q('follower',uid),
   db.from('follows').select('follower').eq('follower',me.id).eq('following',uid).maybeSingle(),
   db.from('posts').select('id,content,image_url,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(30),
   db.from('posts').select('*',{count:'exact',head:true}).eq('user_id',uid)]);
  const p=pr.data;if(!p){$('#pb2').innerHTML='<p class="tag">الحساب غير موجود</p>';return}
  const n=p.full_name||p.username,mine=uid===me.id;let fc=a.count||0,fo=!!f.data;
- $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
+ $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}${vb(p)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
  <div class="cnts"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div>
  ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="width:100%;margin-top:10px">مراسلة</button>`}</div>
  ${(ps.data&&ps.data.length)?ps.data.map(x=>`<div class="pcard">${x.content?`<div class="pt">${esc(x.content)}</div>`:''}${x.image_url?`<img class="pi" loading="lazy" src="${esc(x.image_url)}">`:''}<div class="pu" style="margin-top:6px">${ago(x.created_at)}</div></div>`).join(''):'<p class="tag">لا توجد منشورات</p>'}`;
@@ -266,6 +269,7 @@ async function settings(){
  app.innerHTML=`<div class="top"><div class="brand">الإعدادات</div><div class="tb"><button id="bk6">رجوع</button></div></div>
  <div class="comp"><div class="pn" style="margin-bottom:10px">الملف الشخصي</div><input id="sn" maxlength="40" placeholder="الاسم" value="${esc((p||{}).full_name)}"><textarea id="sb" maxlength="160" placeholder="نبذة عنك" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px">${esc((p||{}).bio)}</textarea><label class="pick" style="display:block;margin-bottom:10px">📷 صورة الحساب<input id="sa2" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="ss" style="width:100%">حفظ</button></div>
  <div class="comp"><div class="pn" style="margin-bottom:10px">كلمة المرور</div><input id="np" type="password" placeholder="كلمة مرور جديدة (8 أحرف على الأقل)" autocomplete="new-password"><button class="pri pbtn" id="sp" style="width:100%">تغيير</button></div>
+ <div class="comp"><div class="pn" style="margin-bottom:10px">طلب توثيق الحساب</div><p class="small" style="text-align:right;margin:0 0 10px" id="vs"></p><textarea id="vi" maxlength="300" placeholder="عرّف بنفسك واذكر روابط حساباتك الرسمية..." style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px"></textarea><button class="pri pbtn" id="vr" style="width:100%">إرسال الطلب</button></div>
  <button class="out" id="so">تسجيل الخروج</button>`;
  $('#bk6').onclick=()=>profile(me.id);
  $('#ss').onclick=async()=>{const b=$('#ss');b.disabled=true;const u={full_name:$('#sn').value.trim()||undefined,bio:$('#sb').value.trim()||null},f=$('#sa2').files[0];
@@ -273,7 +277,11 @@ async function settings(){
    const r=await db.from('profiles').update(u).eq('id',me.id);if(r.error)throw r.error;msg('تم الحفظ');profile(me.id)}catch(e){msg('تعذّر الحفظ')}
   b.disabled=false};
  $('#sp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return msg('كلمة المرور 8 أحرف على الأقل');const{error}=await db.auth.updateUser({password:v});msg(error?'تعذّر التغيير':'تم تغيير كلمة المرور');if(!error)$('#np').value=''};
- $('#so').onclick=()=>db.auth.signOut()}
+ $('#so').onclick=()=>db.auth.signOut();
+ (async()=>{const[v,q]=await Promise.all([db.from('profiles').select('verified').eq('id',me.id).maybeSingle(),db.from('verification_requests').select('status,review_reason').eq('user_id',me.id).order('created_at',{ascending:false}).limit(1)]);
+  const r=(q.data||[])[0],el=$('#vs');if(!el)return;el.textContent=(v.data&&v.data.verified)?'حسابك موثّق ✔':r?(r.status==='pending'?'طلبك قيد المراجعة':r.status==='rejected'?'تم رفض طلبك: '+(r.review_reason||''):''):''})();
+ $('#vr').onclick=async()=>{const t=$('#vi').value.trim();if(t.length<10)return msg('اكتب تعريفًا لا يقل عن 10 أحرف');const{error}=await db.rpc('request_verification',{p_info:t});
+  msg(error?((error.message||'').includes('pending')?'عندك طلب قيد المراجعة':(error.message||'').includes('verified')?'حسابك موثّق مسبقًا':'تعذّر إرسال الطلب'):'تم إرسال طلب التوثيق');if(!error)settings()}}
 
 const KN={public:'عام',code:'برمز',paid:'مدفوع'};
 async function comms(){
@@ -336,10 +344,46 @@ async function reports(box,canBan,own){
   const{error}=await db.rpc('staff_review_community',{p_cid:t.closest('.pcard').dataset.c,p_action:t.dataset.a,p_reason:rs.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)reports(box,canBan,own)}}
 async function staffcp(st){
  const ok=k=>(st.perms||[]).includes(k);
- app.innerHTML=`<div class="top"><div class="brand">عملي</div><div class="tb"><button id="bkS">رجوع</button></div></div><p class="tag">${ROLES[st.role]||''}</p><div id="rps"></div><div id="prs"></div>`;
+ app.innerHTML=`<div class="top"><div class="brand">عملي</div><div class="tb"><button id="bkS">رجوع</button></div></div><p class="tag">${ROLES[st.role]||''}</p><div id="sc"></div>`;
  $('#bkS').onclick=()=>home(me);
- if(ok('community_review')){await reports($('#rps'),ok('community_ban'),false);await preports($('#prs'),ok('community_ban'))}else $('#rps').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
-
+ const sec=(t,id)=>{$('#sc').insertAdjacentHTML('beforeend',`<h2>${t}</h2><div id="${id}"></div>`);return $('#'+id)};
+ let any=false;
+ if(ok('verify_review')){any=true;await verifPanel(sec('طلبات التوثيق','vp'))}
+ if(ok('community_review')){any=true;await reports(sec('بلاغات المجتمعات','rps'),ok('community_ban'),false);await preports(sec('بلاغات المنشورات','prs'),ok('community_ban'))}
+ if(ok('payments_view')){any=true;await acctPanel(sec('الحسابات والشحن','ap'))}
+ if(ok('bans_view')){any=true;await banPanel(sec('الحسابات المحظورة','bp'),false,ok('bans_recommend'))}
+ if(!any)$('#sc').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
+async function verifPanel(box){
+ const{data}=await db.from('verification_requests').select('id,info,created_at,profiles(username,full_name,bio)').eq('status','pending').order('created_at');
+ box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.profiles||{};return `<div class="pcard" data-id="${x.id}"><div class="pn">${esc(p.full_name||p.username)} <span class="pu ltr">@${esc(p.username)}</span></div>${p.bio?`<div class="pu">${esc(p.bio)}</div>`:''}<div class="pt">${esc(x.info)}</div><div class="pu">${ago(x.created_at)}</div><div class="row"><button class="pri pbtn va" data-a="approve">قبول</button><button class="out pbtn va" data-a="reject">رفض</button></div></div>`}).join(''):'<p class="tag">لا توجد طلبات توثيق</p>';
+ box.onclick=async e=>{const t=e.target.closest('.va');if(!t)return;const r=prompt('سبب القرار (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
+  const{error}=await db.rpc('staff_review_verification',{p_id:+t.closest('.pcard').dataset.id,p_action:t.dataset.a,p_reason:r.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)verifPanel(box)}}
+async function acctPanel(box){
+ box.innerHTML=`<div class="comp"><input id="au" class="ltr" placeholder="اسم مستخدم لمراجعة محفظته" autocapitalize="none"><button class="pri pbtn" id="ag" style="width:100%">عرض</button><div id="ar"></div></div><div class="pn" style="margin:10px 0">آخر عمليات الشحن</div><div id="at"><p class="tag">جاري التحميل...</p></div><p class="small">حالات الدفع (فاشل أو معلّق) تظهر بعد ربط بوابة الدفع.</p>`;
+ $('#ag').onclick=async()=>{const u=$('#au').value.trim().replace(/^@/,'');if(!u)return;const{data:p}=await db.from('profiles').select('id,username').ilike('username',u).maybeSingle();if(!p)return msg('اسم المستخدم غير موجود');
+  const[w,tx,wd]=await Promise.all([db.from('wallets').select('balance,earnings').eq('user_id',p.id).maybeSingle(),db.from('wallet_tx').select('kind,amount,created_at').eq('user_id',p.id).order('created_at',{ascending:false}).limit(20),db.from('withdrawals').select('units,net,status,created_at').eq('user_id',p.id).order('created_at',{ascending:false}).limit(10)]);
+  $('#ar').innerHTML=`<div class="pu" style="margin:10px 0">@${esc(p.username)} · رصيد ${((w.data||{}).balance)||0} · أرباح ${((w.data||{}).earnings)||0}</div>${(wd.data||[]).map(x=>`<div class="lg">سحب ${x.units} رصيد · ${x.net} ريال · ${ST[x.status]} · ${ago(x.created_at)}</div>`).join('')}${(tx.data||[]).map(x=>`<div class="lg">${KIND[x.kind]||x.kind} · ${x.amount>0?'+':''}${x.amount} · ${ago(x.created_at)}</div>`).join('')}`};
+ const{data}=await db.from('wallet_tx').select('amount,ref,created_at,profiles(username)').eq('kind','topup').order('created_at',{ascending:false}).limit(30);
+ $('#at').innerHTML=(data&&data.length)?data.map(x=>`<div class="lg"><span class="ltr">@${esc((x.profiles||{}).username)}</span> · +${x.amount} رصيد (${x.amount*2} ريال) · ${x.ref==='owner_grant'?'منح تجريبي':'شحن'} · مكتمل · ${ago(x.created_at)}</div>`).join(''):'<p class="tag">لا توجد عمليات شحن</p>'}
+async function banPanel(box,own,canRec){
+ const[ur,ab,rc]=await Promise.all([own?db.from('user_reports').select('reported,reason,created_at,profiles!user_reports_reported_fkey(username,full_name)').eq('status','open').order('created_at'):Promise.resolve({data:[]}),
+  db.from('account_bans').select('user_id,reason,evidence,created_at,profiles(username,full_name)').eq('active',true).order('created_at',{ascending:false}),
+  db.from('ban_recommendations').select('user_id,recommendation,note,created_at').eq('status','open')]);
+ const rcs={};(rc.data||[]).forEach(x=>(rcs[x.user_id]=rcs[x.user_id]||[]).push(x));
+ let h='';
+ if(own){h+=`<div class="comp"><div class="pn" style="margin-bottom:10px">حظر حساب</div><input id="bu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><button class="pri pbtn bn2" style="width:100%">حظر</button></div>`;
+  h+='<div class="pn" style="margin:10px 0">بلاغات المستخدمين</div>'+((ur.data&&ur.data.length)?ur.data.map(x=>`<div class="pcard" data-u="${x.reported}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">${esc(x.reason)}</div><div class="pu">${ago(x.created_at)}</div><div class="row"><button class="pri pbtn bn" data-a="ban">حظر الحساب</button><button class="out pbtn bn" data-a="dismiss">رفض البلاغ</button></div></div>`).join(''):'<p class="tag">لا توجد بلاغات</p>')}
+ h+='<div class="pn" style="margin:10px 0">الحسابات المحظورة</div>'+((ab.data&&ab.data.length)?ab.data.map(x=>`<div class="pcard" data-u="${x.user_id}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">السبب: ${esc(x.reason)}</div>${x.evidence?`<div class="pu">الأدلة: ${esc(x.evidence)}</div>`:''}<div class="pu">${ago(x.created_at)}</div>${(rcs[x.user_id]||[]).map(r=>`<div class="tip">توصية: ${r.recommendation==='lift'?'رفع الحظر':'الإبقاء'} — ${esc(r.note)}</div>`).join('')}<div class="row">${own?'<button class="pri pbtn bn" data-a="unban">رفع الحظر</button>':''}${canRec?'<button class="out pbtn rc" data-a="lift">أوصي بالرفع</button><button class="out pbtn rc" data-a="keep">أوصي بالإبقاء</button>':''}</div></div>`).join(''):'<p class="tag">لا توجد حسابات محظورة</p>');
+ box.innerHTML=h;
+ const uid=async name=>{const{data}=await db.from('profiles').select('id').ilike('username',name.replace(/^@/,'')).maybeSingle();return data&&data.id};
+ box.onclick=async e=>{const rs=()=>{const r=prompt('السبب (إجباري):');return r&&r.trim()?r.trim():(msg('لازم تكتب السبب'),null)};
+  if(e.target.closest('.bn2')){const n=$('#bu').value.trim();if(!n)return;const id=await uid(n);if(!id)return msg('اسم المستخدم غير موجود');const r=rs();if(!r)return;const ev=prompt('الأدلة (اختياري):')||'';
+   const{error}=await db.rpc('admin_ban_user',{p_user:id,p_reason:r,p_evidence:ev});msg(error?'تعذّر الحظر':'تم حظر الحساب');if(!error)banPanel(box,own,canRec);return}
+  const b=e.target.closest('.bn');if(b){const id=b.closest('.pcard').dataset.u,a=b.dataset.a,r=rs();if(!r)return;let q;
+   if(a==='ban'){const ev=prompt('الأدلة (اختياري):')||'';q=await db.rpc('admin_ban_user',{p_user:id,p_reason:r,p_evidence:ev})}
+   else if(a==='unban')q=await db.rpc('admin_unban_user',{p_user:id,p_reason:r});else q=await db.rpc('admin_dismiss_user_reports',{p_user:id,p_reason:r});
+   msg(q.error?'تعذّر تنفيذ الإجراء':'تم');if(!q.error)banPanel(box,own,canRec);return}
+  const c=e.target.closest('.rc');if(c){const r=rs();if(!r)return;const{error}=await db.rpc('submit_ban_recommendation',{p_user:c.closest('.pcard').dataset.u,p_rec:c.dataset.a,p_note:r});msg(error?'تعذّر إرسال التوصية':'تم إرسال التوصية للمالك');if(!error)banPanel(box,own,canRec)}}}
 async function preports(box,canRm){
  const{data}=await db.from('post_reports').select('post_id,reason,created_at,posts(content,image_url)').eq('status','open').order('created_at');
  box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.posts||{};return `<div class="pcard" data-p="${x.post_id}"><div class="pt">${esc(p.content)}</div>${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="pu">السبب: ${esc(x.reason)} · ${ago(x.created_at)}</div><div class="row">${canRm?'<button class="pri pbtn pa" data-a="remove">حذف المنشور</button>':''}<button class="out pbtn pa" data-a="dismiss">رفض البلاغ</button></div></div>`}).join(''):'<p class="tag">لا توجد بلاغات منشورات</p>';
@@ -439,7 +483,7 @@ async function explore(){
  $('#eg').onclick=async()=>{const q=$('#eq').value.trim().replace(/[,()%*]/g,'');if(q.length<2)return msg('اكتب حرفين على الأقل');
   const{data}=await db.from('profiles').select('id,username,full_name,avatar_url').or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(20);
   $('#er').innerHTML=(data&&data.length)?data.map(p=>`<div class="pcard who" data-uid="${p.id}"><div class="ph" style="margin:0"><div class="av">${avt(p,p.full_name||p.username)}</div><div><div class="pn">${esc(p.full_name||p.username)}</div><div class="pu ltr" style="text-align:right">@${esc(p.username)}</div></div></div></div>`).join(''):'<p class="tag">لا توجد نتائج</p>'};
- const{data}=await db.from('posts').select('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url),post_likes(count),comments(count)').is('community_id',null).order('created_at',{ascending:false}).limit(100);
+ const{data}=await db.from('posts').select('id,user_id,content,image_url,created_at,profiles!posts_user_id_fkey(username,full_name,avatar_url,verified),post_likes(count),comments(count)').is('community_id',null).order('created_at',{ascending:false}).limit(100);
  const sc=p=>((p.post_likes&&p.post_likes[0]?p.post_likes[0].count:0)*2)+((p.comments&&p.comments[0])?p.comments[0].count:0);
  const T=(data||[]).slice().sort((a,b)=>sc(b)-sc(a)).slice(0,15);
  $('#et').innerHTML=T.length?T.map(p=>{const pr=p.profiles||{},n=pr.full_name||pr.username||'مستخدم';
