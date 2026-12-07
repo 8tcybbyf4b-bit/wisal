@@ -96,6 +96,7 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 #md{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:auto;padding:0 22px;height:36px;background:rgba(0,0,0,.55);z-index:3}
 .mnx,.mpv{position:absolute;top:70px;bottom:70px;width:50%;z-index:1}.mnx{left:0}.mpv{right:0}
 .vb{color:#5ec8ff;font-size:13px}
+.ev{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ev img{width:70px;height:70px;object-fit:cover;border-radius:10px}
 </style>
 </head>
 <body>
@@ -365,25 +366,43 @@ async function acctPanel(box){
   $('#ar').innerHTML=`<div class="pu" style="margin:10px 0">@${esc(p.username)} · رصيد ${((w.data||{}).balance)||0} · أرباح ${((w.data||{}).earnings)||0}</div>${(wd.data||[]).map(x=>`<div class="lg">سحب ${x.units} رصيد · ${x.net} ريال · ${ST[x.status]} · ${ago(x.created_at)}</div>`).join('')}${(tx.data||[]).map(x=>`<div class="lg">${KIND[x.kind]||x.kind} · ${x.amount>0?'+':''}${x.amount} · ${ago(x.created_at)}</div>`).join('')}`};
  const{data}=await db.from('wallet_tx').select('amount,ref,created_at,profiles(username)').eq('kind','topup').order('created_at',{ascending:false}).limit(30);
  $('#at').innerHTML=(data&&data.length)?data.map(x=>`<div class="lg"><span class="ltr">@${esc((x.profiles||{}).username)}</span> · +${x.amount} رصيد (${x.amount*2} ريال) · ${x.ref==='owner_grant'?'منح تجريبي':'شحن'} · مكتمل · ${ago(x.created_at)}</div>`).join(''):'<p class="tag">لا توجد عمليات شحن</p>'}
+const fmt=d=>new Date(d).toLocaleString('ar-u-ca-gregory-nu-latn',{dateStyle:'medium',timeStyle:'short'});
+const leftT=d=>{const m=Math.max(0,Math.ceil((new Date(d)-Date.now())/60000)),dd=Math.floor(m/1440),h=Math.floor(m%1440/60);return dd?dd+' يوم'+(h?' و'+h+' ساعة':''):h?h+' ساعة':m+' دقيقة'};
+async function myBan(){const{data}=await db.from('account_bans').select('reason,until').eq('user_id',me.id).eq('active',true).maybeSingle();
+ if(!data)return null;if(data.until&&new Date(data.until)<=new Date())return null;return data}
+function banned(b){app.innerHTML=`<div class="sp"></div>${logo(80)}<h2>تم إيقاف حسابك</h2><p class="tag">${b.until?'ينتهي الإيقاف: '+fmt(b.until)+'<br>المتبقي: '+leftT(b.until):'الإيقاف دائم'}</p><p class="tag" style="margin-top:12px">السبب: ${esc(b.reason)}</p><div class="sp"></div><button class="out" id="lo2">تسجيل الخروج</button>`;$('#lo2').onclick=()=>db.auth.signOut()}
+function banForm(uid,name,done){
+ const ov=document.createElement('div');ov.className='mov';ov.style.cssText='overflow:auto;justify-content:flex-start;padding:24px;background:rgba(7,6,15,.97)';document.body.appendChild(ov);
+ ov.innerHTML=`<h2>حظر ${esc(name)}</h2><select id="bd"><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="7">7 أيام</option><option value="30">30 يومًا</option><option value="">دائم</option></select><textarea id="br" maxlength="300" placeholder="سبب الحظر (إجباري)" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px"></textarea><label class="pick" style="display:block;margin-bottom:6px">📷 إرفاق صور الأدلة (إجباري، حتى 6)<input id="bf" type="file" accept="image/*" multiple hidden></label><div id="bn3" class="pu" style="margin-bottom:12px"></div><button class="pri pbtn" id="bs" style="width:100%">تأكيد الحظر</button><button class="out pbtn" id="bc" style="width:100%;margin-top:10px">إلغاء</button>`;
+ $('#bf').onchange=()=>$('#bn3').textContent=$('#bf').files.length+' صورة مرفقة';
+ $('#bc').onclick=()=>ov.remove();
+ $('#bs').onclick=async()=>{const r=$('#br').value.trim(),fs=[...$('#bf').files];if(!r)return msg('اكتب سبب الحظر');if(!fs.length)return msg('أرفق صورة دليل واحدة على الأقل');
+  const b=$('#bs');b.disabled=true;
+  try{const paths=[];for(const f of fs.slice(0,6)){const blob=await shrink(f),pa=me.id+'/'+uid+'_'+Date.now()+'_'+paths.length+'.jpg',u=await db.storage.from('evidence').upload(pa,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;paths.push(pa)}
+   const d=$('#bd').value,{error}=await db.rpc('admin_ban_user',{p_user:uid,p_reason:r,p_paths:paths,p_days:d?+d:null});if(error)throw error;
+   ov.remove();msg('تم حظر الحساب');done()}catch(e){msg('تعذّر تنفيذ الحظر');b.disabled=false}}}
 async function banPanel(box,own,canRec){
+ const iso=new Date().toISOString();
  const[ur,ab,rc]=await Promise.all([own?db.from('user_reports').select('reported,reason,created_at,profiles!user_reports_reported_fkey(username,full_name)').eq('status','open').order('created_at'):Promise.resolve({data:[]}),
-  db.from('account_bans').select('user_id,reason,evidence,created_at,profiles(username,full_name)').eq('active',true).order('created_at',{ascending:false}),
+  db.from('account_bans').select('user_id,reason,evidence_paths,until,created_at,profiles(username,full_name)').eq('active',true).or('until.is.null,until.gt.'+iso).order('created_at',{ascending:false}),
   db.from('ban_recommendations').select('user_id,recommendation,note,created_at').eq('status','open')]);
  const rcs={};(rc.data||[]).forEach(x=>(rcs[x.user_id]=rcs[x.user_id]||[]).push(x));
+ const paths=[];(ab.data||[]).forEach(x=>paths.push(...(x.evidence_paths||[])));const su={};
+ if(paths.length){const r=await db.storage.from('evidence').createSignedUrls(paths,3600);(r.data||[]).forEach(x=>su[x.path]=x.signedUrl)}
  let h='';
- if(own){h+=`<div class="comp"><div class="pn" style="margin-bottom:10px">حظر حساب</div><input id="bu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><button class="pri pbtn bn2" style="width:100%">حظر</button></div>`;
+ if(own){h+=`<div class="comp"><div class="pn" style="margin-bottom:10px">حظر حساب</div><input id="bu" class="ltr" placeholder="اسم المستخدم" autocapitalize="none"><button class="pri pbtn bn2" style="width:100%">متابعة</button></div>`;
   h+='<div class="pn" style="margin:10px 0">بلاغات المستخدمين</div>'+((ur.data&&ur.data.length)?ur.data.map(x=>`<div class="pcard" data-u="${x.reported}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">${esc(x.reason)}</div><div class="pu">${ago(x.created_at)}</div><div class="row"><button class="pri pbtn bn" data-a="ban">حظر الحساب</button><button class="out pbtn bn" data-a="dismiss">رفض البلاغ</button></div></div>`).join(''):'<p class="tag">لا توجد بلاغات</p>')}
- h+='<div class="pn" style="margin:10px 0">الحسابات المحظورة</div>'+((ab.data&&ab.data.length)?ab.data.map(x=>`<div class="pcard" data-u="${x.user_id}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">السبب: ${esc(x.reason)}</div>${x.evidence?`<div class="pu">الأدلة: ${esc(x.evidence)}</div>`:''}<div class="pu">${ago(x.created_at)}</div>${(rcs[x.user_id]||[]).map(r=>`<div class="tip">توصية: ${r.recommendation==='lift'?'رفع الحظر':'الإبقاء'} — ${esc(r.note)}</div>`).join('')}<div class="row">${own?'<button class="pri pbtn bn" data-a="unban">رفع الحظر</button>':''}${canRec?'<button class="out pbtn rc" data-a="lift">أوصي بالرفع</button><button class="out pbtn rc" data-a="keep">أوصي بالإبقاء</button>':''}</div></div>`).join(''):'<p class="tag">لا توجد حسابات محظورة</p>');
+ if(!own)h+='<p class="small" style="text-align:right">تظهر هنا الحظرات الصادرة من الموظفين فقط. قرارات المالك نهائية.</p>';
+ h+='<div class="pn" style="margin:10px 0">الحسابات المحظورة</div>'+((ab.data&&ab.data.length)?ab.data.map(x=>`<div class="pcard" data-u="${x.user_id}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">السبب: ${esc(x.reason)}</div><div class="pu">${x.until?'ينتهي: '+fmt(x.until)+' (المتبقي '+leftT(x.until)+')':'حظر دائم'}</div><div class="ev">${(x.evidence_paths||[]).map(p=>su[p]?`<a href="${esc(su[p])}" target="_blank"><img src="${esc(su[p])}"></a>`:'').join('')}</div>${(rcs[x.user_id]||[]).map(r=>`<div class="tip">توصية: ${r.recommendation==='lift'?'رفع الحظر':'الإبقاء'} — ${esc(r.note)}</div>`).join('')}<div class="row">${own?'<button class="pri pbtn bn" data-a="unban">رفع الحظر</button>':''}${canRec?'<button class="out pbtn rc" data-a="lift">أوصي بالرفع</button><button class="out pbtn rc" data-a="keep">أوصي بالإبقاء</button>':''}</div></div>`).join(''):'<p class="tag">لا توجد حسابات محظورة</p>');
  box.innerHTML=h;
- const uid=async name=>{const{data}=await db.from('profiles').select('id').ilike('username',name.replace(/^@/,'')).maybeSingle();return data&&data.id};
+ const again=()=>banPanel(box,own,canRec);
  box.onclick=async e=>{const rs=()=>{const r=prompt('السبب (إجباري):');return r&&r.trim()?r.trim():(msg('لازم تكتب السبب'),null)};
-  if(e.target.closest('.bn2')){const n=$('#bu').value.trim();if(!n)return;const id=await uid(n);if(!id)return msg('اسم المستخدم غير موجود');const r=rs();if(!r)return;const ev=prompt('الأدلة (اختياري):')||'';
-   const{error}=await db.rpc('admin_ban_user',{p_user:id,p_reason:r,p_evidence:ev});msg(error?'تعذّر الحظر':'تم حظر الحساب');if(!error)banPanel(box,own,canRec);return}
-  const b=e.target.closest('.bn');if(b){const id=b.closest('.pcard').dataset.u,a=b.dataset.a,r=rs();if(!r)return;let q;
-   if(a==='ban'){const ev=prompt('الأدلة (اختياري):')||'';q=await db.rpc('admin_ban_user',{p_user:id,p_reason:r,p_evidence:ev})}
-   else if(a==='unban')q=await db.rpc('admin_unban_user',{p_user:id,p_reason:r});else q=await db.rpc('admin_dismiss_user_reports',{p_user:id,p_reason:r});
-   msg(q.error?'تعذّر تنفيذ الإجراء':'تم');if(!q.error)banPanel(box,own,canRec);return}
-  const c=e.target.closest('.rc');if(c){const r=rs();if(!r)return;const{error}=await db.rpc('submit_ban_recommendation',{p_user:c.closest('.pcard').dataset.u,p_rec:c.dataset.a,p_note:r});msg(error?'تعذّر إرسال التوصية':'تم إرسال التوصية للمالك');if(!error)banPanel(box,own,canRec)}}}
+  if(e.target.closest('.bn2')){const n=$('#bu').value.trim().replace(/^@/,'');if(!n)return;const{data}=await db.from('profiles').select('id,full_name,username').ilike('username',n).maybeSingle();if(!data)return msg('اسم المستخدم غير موجود');return banForm(data.id,data.full_name||data.username,again)}
+  const b=e.target.closest('.bn');if(b){const c=b.closest('.pcard'),id=c.dataset.u,a=b.dataset.a;
+   if(a==='ban')return banForm(id,c.querySelector('.pn').firstChild.textContent.trim(),again);
+   const r=rs();if(!r)return;const q=a==='unban'?await db.rpc('admin_unban_user',{p_user:id,p_reason:r}):await db.rpc('admin_dismiss_user_reports',{p_user:id,p_reason:r});
+   msg(q.error?'تعذّر تنفيذ الإجراء':'تم');if(!q.error)again();return}
+  const c=e.target.closest('.rc');if(c){const r=rs();if(!r)return;const{error}=await db.rpc('submit_ban_recommendation',{p_user:c.closest('.pcard').dataset.u,p_rec:c.dataset.a,p_note:r});msg(error?'تعذّر إرسال التوصية':'تم إرسال التوصية للمالك');if(!error)again()}}}
 async function preports(box,canRm){
  const{data}=await db.from('post_reports').select('post_id,reason,created_at,posts(content,image_url)').eq('status','open').order('created_at');
  box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.posts||{};return `<div class="pcard" data-p="${x.post_id}"><div class="pt">${esc(p.content)}</div>${p.image_url?`<img class="pi" loading="lazy" src="${esc(p.image_url)}">`:''}<div class="pu">السبب: ${esc(x.reason)} · ${ago(x.created_at)}</div><div class="row">${canRm?'<button class="pri pbtn pa" data-a="remove">حذف المنشور</button>':''}<button class="out pbtn pa" data-a="dismiss">رفض البلاغ</button></div></div>`}).join(''):'<p class="tag">لا توجد بلاغات منشورات</p>';
@@ -491,7 +510,7 @@ async function explore(){
  const go=e=>{const w=e.target.closest('.who');if(w)profile(w.dataset.uid)};$('#er').onclick=go;$('#et').onclick=go}
 
 async function home(user,cid){
- me=user;file=null;curC=cid||null;const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
+ me=user;file=null;curC=cid||null;const bn=await myBan();if(bn)return banned(bn);const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
  app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'Wisal'}</div><div class="tb">${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="ex">استكشاف</button><button id="sd">المحفوظات</button><button id="wl">المحفظة</button><button id="rf">تحديث</button><button id="nt">🔔</button><button id="ms">✉</button><button id="pf">حسابي</button></div></div>
  ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':'<div id="mb" class="mb"></div>'}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
