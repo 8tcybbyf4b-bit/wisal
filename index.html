@@ -383,7 +383,8 @@ function banForm(uid,name,done,staff){
    const d=$('#bd').value,{error}=await db.rpc(staff?'staff_ban_user':'admin_ban_user',{p_user:uid,p_reason:r,p_paths:paths,p_days:d?+d:null});if(error)throw error;
    ov.remove();msg('تم حظر الحساب');done()}catch(e){msg('تعذّر تنفيذ الحظر');b.disabled=false}}}
 async function ureports(box,canBan){
- const{data}=await db.from('user_reports').select('reported,reason,created_at,profiles!user_reports_reported_fkey(username,full_name)').eq('status','open').order('created_at');
+ const{data,error}=await db.from('user_reports').select('reported,reason,created_at,profiles!user_reports_reported_fkey(username,full_name)').eq('status','open').order('created_at');
+ if(error){box.innerHTML='<p class="tag">تعذّر تحميل البلاغات</p><p class="small ltr">'+esc(error.message)+'</p>';return}
  box.innerHTML=(data&&data.length)?data.map(x=>`<div class="pcard" data-u="${x.reported}"><div class="pn">${esc((x.profiles||{}).full_name||(x.profiles||{}).username)} <span class="pu ltr">@${esc((x.profiles||{}).username)}</span></div><div class="pt">${esc(x.reason)}</div><div class="pu">${ago(x.created_at)}</div><div class="row">${canBan?'<button class="pri pbtn ub" data-a="ban">حظر الحساب</button>':''}<button class="out pbtn ub" data-a="dismiss">رفض البلاغ</button></div></div>`).join(''):'<p class="tag">لا توجد بلاغات مستخدمين</p>';
  box.onclick=async e=>{const t=e.target.closest('.ub');if(!t)return;const c=t.closest('.pcard'),id=c.dataset.u;
   if(t.dataset.a==='ban')return banForm(id,c.querySelector('.pn').firstChild.textContent.trim(),()=>ureports(box,canBan),true);
