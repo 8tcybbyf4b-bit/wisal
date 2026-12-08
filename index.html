@@ -314,7 +314,7 @@ async function cinfo(cid,cm){
  $('#ci').innerHTML=`${cm.description?`<div class="pt">${esc(cm.description)}</div>`:''}${cm.banned?'<div class="pu" style="color:#ff8aa8">هذا المجتمع محظور من الإدارة</div>':''}<div class="pu">${n.count||0} عضو · النشر: ${cm.post_mode==='all'?'الجميع':'المشرفون فقط'}${s.data?' · الرمز: <b class="ltr">'+esc(s.data.code)+'</b>':''}</div>
  <div class="row"><button class="out pbtn" id="cmm">الأعضاء</button>${own?'<button class="out pbtn" id="cpm">'+(cm.post_mode==='all'?'النشر للمشرفين فقط':'النشر للجميع')+'</button>':'<button class="out pbtn" id="clv">مغادرة</button><button class="out pbtn" id="crp">إبلاغ</button>'}</div>`;
  $('#cmm').onclick=()=>cmembers(cid,own);
- if($('#crp'))$('#crp').onclick=async()=>{const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_community',{p_cid:cid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')};
+ if($('#crp'))$('#crp').onclick=async()=>{const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_community',{p_cid:cid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ: '+(error.message||''):'تم إرسال البلاغ للمراجعة')};
  polls(cid,mod);
  if(own)$('#cpm').onclick=async()=>{const{error}=await db.rpc('set_post_mode',{p_id:cid,p_mode:cm.post_mode==='all'?'admins':'all'});if(error)return msg('تعذّر التغيير');home(me,cid)};
  else $('#clv').onclick=async()=>{if(!confirm('مغادرة المجتمع؟'))return;const{error}=await db.rpc('leave_community',{p_id:cid});if(error)return msg('تعذّر تنفيذ الإجراء');comms()}}
@@ -451,7 +451,7 @@ async function chat(uid){
   if(go)window.scrollTo(0,document.body.scrollHeight)}
  $('#bkm').onclick=inbox;
  $('#bl').onclick=async()=>{if(!blocked&&!confirm('حظر هذا المستخدم؟ لن يستطيع أي منكما مراسلة الآخر.'))return;const{error}=await db.rpc(blocked?'unblock_user':'block_user',{p_user:uid});if(error)return msg('تعذّر تنفيذ الإجراء');blocked=!blocked;$('#bl').textContent=blocked?'إلغاء الحظر':'حظر';msg(blocked?'تم الحظر':'تم إلغاء الحظر')};
- $('#rp2').onclick=async()=>{const r=prompt('سبب البلاغ عن هذا المستخدم:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_user',{p_user:uid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')};
+ $('#rp2').onclick=async()=>{const r=prompt('سبب البلاغ عن هذا المستخدم:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_user',{p_user:uid,p_reason:r.trim()});msg(error?'تعذّر إرسال البلاغ: '+(error.message||''):'تم إرسال البلاغ للمراجعة')};
  $('#mf').onchange=e=>{fl=e.target.files[0]||null;const v=$('#mv');if(fl){v.src=URL.createObjectURL(fl);v.hidden=false}else v.hidden=true};
  $('#ms2').onclick=async()=>{const t=$('#mt').value.trim();if(!t&&!fl)return;const b=$('#ms2');b.disabled=true;
   try{let path=null;if(fl){const blob=await shrink(fl),pa=me.id+'/'+Date.now()+'.jpg',u=await db.storage.from('dm').upload(pa,blob,{contentType:'image/jpeg'});if(u.error)throw u.error;path=pa}
@@ -546,7 +546,7 @@ async function home(user,cid){
   if(a==='rp'){const bx=card.querySelector('.cmt'),cm=b.closest('.cm'),i=bx.querySelector('.ci');bx.dataset.rp=cm.dataset.cid;i.placeholder='رد على '+cm.querySelector('b').textContent;i.focus();return}
   if(a==='dc'){if(!confirm('حذف التعليق؟'))return;const{error}=await db.from('comments').delete().eq('id',b.closest('.cm').dataset.cid);if(error)return msg('تعذّر الحذف');await cmts(card,id,1);return cnt(card)}
   if(a==='cs'){const bx=card.querySelector('.cmt'),t=bx.querySelector('.ci').value.trim();if(!t)return;b.disabled=true;const{error}=await db.from('comments').insert({post_id:id,user_id:me.id,parent_id:bx.dataset.rp?+bx.dataset.rp:null,content:t});b.disabled=false;if(error)return msg('تعذّر الإرسال');await cmts(card,id,1);return cnt(card)}
-  if(a==='rpt'){const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_post',{p_post:id,p_reason:r.trim()});return msg(error?'تعذّر إرسال البلاغ':'تم إرسال البلاغ للمراجعة')}
+  if(a==='rpt'){const r=prompt('سبب البلاغ:');if(!r||r.trim().length<3)return;const{error}=await db.rpc('report_post',{p_post:id,p_reason:r.trim()});return msg(error?'تعذّر إرسال البلاغ: '+(error.message||''):'تم إرسال البلاغ للمراجعة')}
   if(a==='tip'){const n=parseInt(prompt('كم رصيد تبي تدعم؟'),10);if(!n||n<1)return;const c=(prompt('تعليق مع الدعم (اختياري):')||'').trim().slice(0,200);
    const{error}=await db.rpc('send_tip',{p_post:id,p_units:n,p_comment:c});
    if(error){const m=error.message||'';return msg(m.includes('balance')?'رصيدك غير كافٍ':m.includes('yourself')?'لا يمكنك دعم منشورك':'تعذّر الدعم')}
