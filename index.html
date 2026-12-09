@@ -262,16 +262,18 @@ user:'<svg class="i" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" 
 bell:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>',
 wallet:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg>',
 menu:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+users:'<svg class="i" width="24" height="24" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4.5 5"/></svg>',
+refresh:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
 mic:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'};
 function setNb(c){const b=$('#nb');if(b){b.textContent=c;b.hidden=!c}}
 function mountNav(){if($('#nv'))return;const n=document.createElement('nav');n.id='nv';
- n.innerHTML=`<button data-t="h">${IC.home}الرئيسية</button><button data-t="e">${IC.search}استكشاف</button><button data-t="p" aria-label="نشر"><span class="fab">${IC.plus}</span></button><button data-t="m">${IC.chat}<i id="nb" class="ub" hidden></i>الرسائل</button><button data-t="u">${IC.user}حسابي</button>`;
+ n.innerHTML=`<button data-t="h">${IC.home}الرئيسية</button><button data-t="c">${IC.users}المجتمعات</button><button data-t="e">${IC.search}استكشاف</button><button data-t="p" aria-label="نشر"><span class="fab">${IC.plus}</span></button><button data-t="m">${IC.chat}<i id="nb" class="ub" hidden></i>الرسائل</button><button data-t="u">${IC.user}حسابي</button>`;
  document.body.appendChild(n);
  n.onclick=e=>{const b=e.target.closest('button');if(!b||!me)return;const t=b.dataset.t;
-  if(t==='h')home(me);else if(t==='e')explore();else if(t==='m')inbox();else if(t==='u')profile(me.id);
+  if(t==='h')home(me);else if(t==='c')comms();else if(t==='e')explore();else if(t==='m')inbox();else if(t==='u')profile(me.id);
   else home(me).then(()=>{const x=$('#tx');if(x){x.scrollIntoView({block:'center'});x.focus()}})};
  new MutationObserver(()=>{const show=!!me&&!document.querySelector('#app .logo')&&!$('#chat');n.style.display=show?'flex':'none';document.body.classList.toggle('hasnav',show);
-  const br=(($('#app .brand')||{}).textContent||'').trim(),m={'استكشاف':'e','الرسائل':'m','الملف الشخصي':'u','وِصال':'h'}[br];
+  const br=(($('#app .brand')||{}).textContent||'').trim(),m={'المجتمعات':'c','استكشاف':'e','الرسائل':'m','الملف الشخصي':'u','وِصال':'h'}[br];
   n.querySelectorAll('button').forEach(x=>x.classList.toggle('on',!!m&&x.dataset.t===m))}).observe(app,{childList:true})}
 const vb=pr=>pr&&pr.verified?' <span class="vb">✔</span>':'';
 const avt=(pr,n)=>pr&&pr.avatar_url?`<img src="${esc(pr.avatar_url)}">`:esc((n||'?')[0]);
@@ -294,9 +296,10 @@ async function profile(uid){
  const n=p.full_name||p.username,mine=uid===me.id;let fc=a.count||0,fo=!!f.data;
  $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}${vb(p)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
  <div class="cnts"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div>
- ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="width:100%;margin-top:10px">مراسلة</button>`}</div>
+ ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button><div id="pm" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"><button class="out pbtn" id="pw" style="width:100%">المحفظة</button><button class="out pbtn" id="ps" style="width:100%">المحفوظات</button></div>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="width:100%;margin-top:10px">مراسلة</button>`}</div>
  ${(ps.data&&ps.data.length)?ps.data.map(x=>`<div class="pcard">${x.content?`<div class="pt">${esc(x.content)}</div>`:''}${x.image_url?`<img class="pi" loading="lazy" src="${esc(x.image_url)}">`:''}<div class="pu" style="margin-top:6px">${ago(x.created_at)}</div></div>`).join(''):'<p class="tag">لا توجد منشورات</p>'}`;
- if($('#dm'))$('#dm').onclick=()=>chat(uid);if(mine)$('#st').onclick=settings;else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
+ if($('#dm'))$('#dm').onclick=()=>chat(uid);if(mine){$('#st').onclick=settings;$('#pw').onclick=wallet;$('#ps').onclick=saved;
+  db.from('staff').select('role,active,perms').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active&&$('#pm')){const b=document.createElement('button');b.className='out pbtn';b.style.width='100%';if(data.role==='owner'){b.textContent='الإدارة';b.onclick=admin}else{b.textContent='عملي';b.onclick=()=>staffcp(data)}$('#pm').appendChild(b)}})}else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
 async function settings(){
  const{data:p}=await db.from('profiles').select('full_name,bio').eq('id',me.id).maybeSingle();
  app.innerHTML=`<div class="top"><div class="brand">الإعدادات</div><div class="tb"><button id="bk6">رجوع</button></div></div>
@@ -560,8 +563,8 @@ async function explore(){
 
 async function home(user,cid){
  me=user;file=null;curC=cid||null;mountNav();const bn=await myBan();if(bn)return banned(bn);const cm=curC?(await db.from('communities').select('name,description,post_mode,banned').eq('id',curC).maybeSingle()).data:null;if(curC&&!cm)return comms();
- app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'وِصال'}</div><div class="tb" style="flex-wrap:nowrap"><button id="nt" class="ic" aria-label="الإشعارات">${IC.bell}</button><button id="wl" class="ic" aria-label="المحفظة">${IC.wallet}</button><button id="hm" class="ic" aria-label="القائمة">${IC.menu}</button></div></div>
- <div id="hmenu" class="hmenu" hidden>${cm?'<button id="bkc">المجتمعات</button>':'<button id="cmb">المجتمعات</button>'}<button id="sd">المحفوظات</button><button id="rf">تحديث</button><button id="ex" hidden>x</button><button id="ms" hidden>x</button><button id="pf" hidden>x</button></div>
+ app.innerHTML=`<div class="top"><div class="brand">${cm?esc(cm.name):'وِصال'}</div><div class="tb" style="flex-wrap:nowrap">${cm?'<button id="bkc">المجتمعات</button>':''}<button id="rf" class="ic" aria-label="تحديث">${IC.refresh}</button><button id="nt" class="ic" aria-label="الإشعارات">${IC.bell}</button></div></div>
+ <div id="hmenu" class="hmenu" hidden><button id="cmb" hidden>x</button><button id="sd" hidden>x</button><button id="ex" hidden>x</button><button id="ms" hidden>x</button><button id="pf" hidden>x</button><button id="wl" hidden>x</button><button id="hm" hidden>x</button></div>
  ${cm?'<div class="comp" id="ci"></div><div id="pls"></div>':'<div id="mb" class="mb"></div>'}<div class="comp" id="cmp"><textarea id="tx" maxlength="1000" placeholder="شاركنا شيئاً..."></textarea><img id="pv" class="pv" hidden>
  <div class="row"><label class="pick">📷 صورة<input id="fl" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="pb">نشر</button></div></div>
  <div id="feed"><p class="tag">جاري التحميل...</p></div>`;
@@ -594,7 +597,7 @@ async function home(user,cid){
    msg('تم إرسال الدعم');return load()}
   if(a==='share'){const t=card.querySelector('.pt'),text=t?t.textContent:'منشور على وِصال',url=location.origin+location.pathname;
    if(navigator.share)navigator.share({text,url}).catch(()=>{});else{try{await navigator.clipboard.writeText(url);msg('تم نسخ الرابط')}catch(x){msg(url)}}}};
- db.from('staff').select('role,active,perms').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active){const b=document.createElement('button');if(data.role==='owner'){b.textContent='الإدارة';b.onclick=admin}else{b.textContent='عملي';b.onclick=()=>staffcp(data)}$('#hmenu').prepend(b)}});
+ 
  load()}
 
 let cur=null;
