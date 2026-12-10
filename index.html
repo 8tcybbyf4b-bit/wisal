@@ -110,6 +110,18 @@ select{width:100%;height:54px;background:var(--card);border:1px solid var(--bord
 #nv .ub{position:absolute;top:6px;inset-inline-start:calc(50% + 4px);margin:0;padding:0 5px;font-size:10px;line-height:16px;font-style:normal}
 body.hasnav #app{padding-bottom:calc(88px + env(safe-area-inset-bottom))}body.hasnav #msg{bottom:calc(88px + env(safe-area-inset-bottom))}
 #mic.rec{background:#ff5a6e;border-color:#ff5a6e;color:#fff;transform:scale(1.12)}
+.hero{padding:0;overflow:hidden}.cover{height:88px;background:#221a4a}
+.bigav{width:88px;height:88px;border-radius:50%;margin:-44px auto 8px;border:4px solid var(--card);background:linear-gradient(135deg,#9b6bff,#5b2fd0);display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden}
+.stats{display:flex;border-top:1px solid var(--border);padding:12px 0;text-align:center}.stats>div{flex:1}.stats>div+div{border-inline-start:1px solid var(--border)}.stats b{display:block;font-size:20px;color:var(--lav)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.tile{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:12px 14px;height:auto;width:auto;text-align:right;font-weight:700;font-size:15px;color:#fff}
+.tile small{display:block;font-weight:400;font-size:12px;color:var(--muted)}.tile.full{grid-column:1/3}
+.ibx{width:40px;height:40px;border-radius:20px;background:#221a4a;color:var(--lav);display:grid;place-items:center;flex:none}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 14px;width:100%;height:auto;border-radius:0;background:none;text-align:right;font-weight:500;font-size:15px;color:#fff}
+.lrow+.lrow{border-top:1px solid var(--border)}.lrow small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.lb2{font-size:13px;color:var(--muted);margin:14px 4px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chp{width:auto;height:40px;padding:0 16px;border-radius:20px;background:var(--card);border:1px solid var(--border);font-size:14px;font-weight:500}.chp.s{background:#8b5cf6;border-color:#8b5cf6;font-weight:700}
 </style>
 </head>
 <body>
@@ -265,6 +277,9 @@ menu:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16
 users:'<svg class="i" width="24" height="24" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4.5 5"/></svg>',
 refresh:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
 mic:'<svg class="i" width="22" height="22" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'};
+const P={gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/>',mark:'<path d="M6 3h12v18l-6-4-6 4z"/>',shield:'<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/>',shc:'<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/>',out:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',share:'<path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/>',cl:'<path d="M15 6l-6 6 6 6"/>'};
+const ico=(d,w=20)=>`<svg class="i" width="${w}" height="${w}" viewBox="0 0 24 24">${d}</svg>`;
+const PL={instagram:'إنستغرام',tiktok:'تيك توك',snapchat:'سناب شات',x:'إكس',youtube:'يوتيوب',facebook:'فيسبوك',other:'أخرى'};
 function setNb(c){const b=$('#nb');if(b){b.textContent=c;b.hidden=!c}}
 function mountNav(){if($('#nv'))return;const n=document.createElement('nav');n.id='nv';
  n.innerHTML=`<button data-t="h">${IC.home}الرئيسية</button><button data-t="c">${IC.users}المجتمعات</button><button data-t="e">${IC.search}استكشاف</button><button data-t="p" aria-label="نشر"><span class="fab">${IC.plus}</span></button><button data-t="m">${IC.chat}<i id="nb" class="ub" hidden></i>الرسائل</button><button data-t="u">${IC.user}حسابي</button>`;
@@ -285,40 +300,69 @@ async function notifs(){
  $('#nl').innerHTML=(data&&data.length)?data.map(x=>`<div class="nt${x.read?'':' un'}"><span class="ltr">@${esc((x.profiles||{}).username)}</span> ${NT[x.kind]||''}${x.kind==='tip'?' '+esc(x.ref)+' رصيد':''} <span class="pu">· ${ago(x.created_at)}</span></div>`).join(''):'<p class="tag">لا توجد إشعارات</p>';
  await db.from('notifications').update({read:true}).eq('user_id',me.id).eq('read',false)}
 async function profile(uid){
- app.innerHTML=`<div class="top"><div class="brand">الملف الشخصي</div><div class="tb"><button id="bk5">رجوع</button></div></div><div id="pb2"><p class="tag">جاري التحميل...</p></div>`;
- $('#bk5').onclick=()=>home(me);
+ const mine=uid===me.id;
+ app.innerHTML=`<div class="top"><div class="brand">الملف الشخصي</div><div class="tb">${mine?`<button id="gs" class="ic" aria-label="الإعدادات">${ico(P.gear,22)}</button>`:'<button id="bk5">رجوع</button>'}</div></div><div id="pb2"><p class="tag">جاري التحميل...</p></div>`;
+ if(mine)$('#gs').onclick=settings;else $('#bk5').onclick=()=>home(me);
  const q=(c,v)=>db.from('follows').select('*',{count:'exact',head:true}).eq(c,v);
  const[pr,a,b,f,ps,pc]=await Promise.all([db.from('profiles').select('username,full_name,bio,avatar_url,verified').eq('id',uid).maybeSingle(),q('following',uid),q('follower',uid),
   db.from('follows').select('follower').eq('follower',me.id).eq('following',uid).maybeSingle(),
-  db.from('posts').select('id,content,image_url,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(30),
-  db.from('posts').select('*',{count:'exact',head:true}).eq('user_id',uid)]);
+  db.from('posts').select('id,content,image_url,created_at').eq('user_id',uid).is('community_id',null).order('created_at',{ascending:false}).limit(30),
+  db.from('posts').select('*',{count:'exact',head:true}).eq('user_id',uid).is('community_id',null)]);
  const p=pr.data;if(!p){$('#pb2').innerHTML='<p class="tag">الحساب غير موجود</p>';return}
- const n=p.full_name||p.username,mine=uid===me.id;let fc=a.count||0,fo=!!f.data;
- $('#pb2').innerHTML=`<div class="comp" style="text-align:center"><div class="big">${avt(p,n)}</div><div class="pn">${esc(n)}${vb(p)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
- <div class="cnts"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div>
- ${mine?'<button class="pri pbtn" id="st" style="width:100%">تعديل الملف والإعدادات</button><div id="pm" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"><button class="out pbtn" id="pw" style="width:100%">المحفظة</button><button class="out pbtn" id="ps" style="width:100%">المحفوظات</button></div>':`<button class="pri pbtn" id="fw" style="width:100%">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="width:100%;margin-top:10px">مراسلة</button>`}</div>
+ const n=p.full_name||p.username;let fc=a.count||0,fo=!!f.data;
+ $('#pb2').innerHTML=`<div class="card hero"><div class="cover"></div><div style="padding:0 16px 16px;text-align:center"><div class="bigav">${avt(p,n)}</div><div class="pn" style="font-size:22px">${esc(n)}${vb(p)}</div><div class="pu ltr" style="text-align:center">@${esc(p.username)}</div>${p.bio?`<div class="pt" style="margin-top:8px">${esc(p.bio)}</div>`:''}
+ <div style="display:flex;gap:10px;margin-top:14px">${mine?`<button class="pri pbtn" id="st" style="flex:1;height:46px">تعديل الملف</button><button class="out pbtn" id="shr" style="width:46px;height:46px;padding:0;display:grid;place-items:center" aria-label="مشاركة">${ico(P.share)}</button>`:`<button class="pri pbtn" id="fw" style="flex:1;height:46px">${fo?'إلغاء المتابعة':'متابعة'}</button><button class="out pbtn" id="dm" style="flex:1;height:46px">مراسلة</button>`}</div></div>
+ <div class="stats"><div><b>${pc.count||0}</b><span class="pu">منشورات</span></div><div><b id="fc">${fc}</b><span class="pu">متابِعون</span></div><div><b>${b.count||0}</b><span class="pu">يتابع</span></div></div></div>
+ ${mine?`<div class="tiles" id="tl"><button class="tile" id="pw"><span class="ibx">${ico(P.wallet)}</span><span>المحفظة<small id="wb2">رصيدك وأرباحك</small></span></button><button class="tile" id="ps"><span class="ibx">${ico(P.mark)}</span><span>المحفوظات<small>منشوراتك المحفوظة</small></span></button></div>`:''}
+ <div class="pn" style="margin:4px 4px 8px">${mine?'منشوراتي':'المنشورات'}</div>
  ${(ps.data&&ps.data.length)?ps.data.map(x=>`<div class="pcard">${x.content?`<div class="pt">${esc(x.content)}</div>`:''}${x.image_url?`<img class="pi" loading="lazy" src="${esc(x.image_url)}">`:''}<div class="pu" style="margin-top:6px">${ago(x.created_at)}</div></div>`).join(''):'<p class="tag">لا توجد منشورات</p>'}`;
- if($('#dm'))$('#dm').onclick=()=>chat(uid);if(mine){$('#st').onclick=settings;$('#pw').onclick=wallet;$('#ps').onclick=saved;
-  db.from('staff').select('role,active,perms').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active&&$('#pm')){const b=document.createElement('button');b.className='out pbtn';b.style.width='100%';if(data.role==='owner'){b.textContent='الإدارة';b.onclick=admin}else{b.textContent='عملي';b.onclick=()=>staffcp(data)}$('#pm').appendChild(b)}})}else $('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}
+ if(mine){$('#st').onclick=editProfile;$('#pw').onclick=wallet;$('#ps').onclick=saved;
+  $('#shr').onclick=async()=>{const url=location.origin+location.pathname;if(navigator.share)navigator.share({title:n,url}).catch(()=>{});else{try{await navigator.clipboard.writeText(url);msg('تم نسخ الرابط')}catch(x){msg(url)}}};
+  db.from('wallets').select('balance').eq('user_id',me.id).maybeSingle().then(({data})=>{const e=$('#wb2');if(e)e.textContent=((data||{}).balance||0)+' رصيد'});
+  db.from('staff').select('role,active,perms').eq('user_id',me.id).maybeSingle().then(({data})=>{if(data&&data.active&&$('#tl')){const b=document.createElement('button');b.className='tile full';b.innerHTML=`<span class="ibx">${ico(P.shield)}</span><span>${data.role==='owner'?'الإدارة':'عملي'}<small>للموظفين فقط</small></span>`;b.onclick=data.role==='owner'?admin:()=>staffcp(data);$('#tl').appendChild(b)}})}
+ else{$('#dm').onclick=()=>chat(uid);$('#fw').onclick=async()=>{const bt=$('#fw');bt.disabled=true;const r=fo?await db.from('follows').delete().eq('follower',me.id).eq('following',uid):await db.from('follows').insert({follower:me.id,following:uid});bt.disabled=false;if(r.error)return msg('تعذّر تنفيذ الإجراء');fo=!fo;fc+=fo?1:-1;$('#fc').textContent=fc;bt.textContent=fo?'إلغاء المتابعة':'متابعة'}}}
 async function settings(){
- const{data:p}=await db.from('profiles').select('full_name,bio').eq('id',me.id).maybeSingle();
  app.innerHTML=`<div class="top"><div class="brand">الإعدادات</div><div class="tb"><button id="bk6">رجوع</button></div></div>
- <div class="comp"><div class="pn" style="margin-bottom:10px">الملف الشخصي</div><input id="sn" maxlength="40" placeholder="الاسم" value="${esc((p||{}).full_name)}"><textarea id="sb" maxlength="160" placeholder="نبذة عنك" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px">${esc((p||{}).bio)}</textarea><label class="pick" style="display:block;margin-bottom:10px">📷 صورة الحساب<input id="sa2" type="file" accept="image/*" hidden></label><button class="pri pbtn" id="ss" style="width:100%">حفظ</button></div>
- <div class="comp"><div class="pn" style="margin-bottom:10px">كلمة المرور</div><input id="np" type="password" placeholder="كلمة مرور جديدة (8 أحرف على الأقل)" autocomplete="new-password"><button class="pri pbtn" id="sp" style="width:100%">تغيير</button></div>
- <div class="comp"><div class="pn" style="margin-bottom:10px">طلب توثيق الحساب</div><p class="small" style="text-align:right;margin:0 0 10px" id="vs"></p><textarea id="vi" maxlength="300" placeholder="عرّف بنفسك واذكر روابط حساباتك الرسمية..." style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px"></textarea><button class="pri pbtn" id="vr" style="width:100%">إرسال الطلب</button></div>
- <button class="out" id="so">تسجيل الخروج</button>`;
- $('#bk6').onclick=()=>profile(me.id);
+ <div class="lb2">الحساب</div><div class="card" style="padding:0"><button class="lrow" id="s1"><span class="ibx">${ico(P.pen)}</span><span style="flex:1">تعديل الملف الشخصي<small>الاسم والنبذة وصورة الحساب</small></span>${ico(P.cl)}</button><button class="lrow" id="s2"><span class="ibx">${ico(P.lock)}</span><span style="flex:1">كلمة المرور<small>تغيير كلمة المرور</small></span>${ico(P.cl)}</button></div>
+ <div class="lb2">التوثيق</div><div class="card" style="padding:0"><button class="lrow" id="s3"><span class="ibx">${ico(P.shc)}</span><span style="flex:1">طلب توثيق الحساب<small>للحسابات المشهورة</small></span><span class="pu" id="vst"></span></button></div>
+ <div class="card" style="padding:0"><button class="lrow" id="s4" style="color:#ff7b8f"><span class="ibx" style="background:#3a1d2e;color:#ff7b8f">${ico(P.out)}</span>تسجيل الخروج</button></div><p class="small">وِصال · الإصدار 1.0</p>`;
+ $('#bk6').onclick=()=>profile(me.id);$('#s1').onclick=editProfile;$('#s2').onclick=passScreen;$('#s3').onclick=verifyScreen;$('#s4').onclick=()=>db.auth.signOut();
+ const[v,q]=await Promise.all([db.from('profiles').select('verified').eq('id',me.id).maybeSingle(),db.from('verification_requests').select('status').eq('user_id',me.id).order('created_at',{ascending:false}).limit(1)]);
+ const r=(q.data||[])[0],e=$('#vst');if(e)e.textContent=(v.data&&v.data.verified)?'موثّق ✔':r&&r.status==='pending'?'قيد المراجعة':'غير موثّق'}
+async function editProfile(){
+ const{data:p}=await db.from('profiles').select('full_name,bio').eq('id',me.id).maybeSingle();
+ app.innerHTML=`<div class="top"><div class="brand">تعديل الملف</div><div class="tb"><button id="bk6">رجوع</button></div></div>
+ <div class="comp"><input id="sn" maxlength="40" placeholder="الاسم" value="${esc((p||{}).full_name)}"><textarea id="sb" maxlength="160" placeholder="نبذة عنك" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px">${esc((p||{}).bio)}</textarea><label class="pick" style="display:block;margin-bottom:10px">${ico(P.pen)} تغيير صورة الحساب<input id="sa2" type="file" accept="image/*" hidden></label><div id="sfn" class="pu" style="margin-bottom:10px"></div><button class="pri pbtn" id="ss" style="width:100%">حفظ</button></div>`;
+ $('#bk6').onclick=settings;$('#sa2').onchange=()=>{const f=$('#sa2').files[0];$('#sfn').textContent=f?f.name:''};
  $('#ss').onclick=async()=>{const b=$('#ss');b.disabled=true;const u={full_name:$('#sn').value.trim()||undefined,bio:$('#sb').value.trim()||null},f=$('#sa2').files[0];
   try{if(f){const blob=await shrink(f,400),path=me.id+'/avatar_'+Date.now()+'.jpg',x=await db.storage.from('posts').upload(path,blob,{contentType:'image/jpeg'});if(x.error)throw x.error;u.avatar_url=db.storage.from('posts').getPublicUrl(path).data.publicUrl}
    const r=await db.from('profiles').update(u).eq('id',me.id);if(r.error)throw r.error;msg('تم الحفظ');profile(me.id)}catch(e){msg('تعذّر الحفظ')}
-  b.disabled=false};
- $('#sp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return msg('كلمة المرور 8 أحرف على الأقل');const{error}=await db.auth.updateUser({password:v});msg(error?'تعذّر التغيير':'تم تغيير كلمة المرور');if(!error)$('#np').value=''};
- $('#so').onclick=()=>db.auth.signOut();
- (async()=>{const[v,q]=await Promise.all([db.from('profiles').select('verified').eq('id',me.id).maybeSingle(),db.from('verification_requests').select('status,review_reason').eq('user_id',me.id).order('created_at',{ascending:false}).limit(1)]);
-  const r=(q.data||[])[0],el=$('#vs');if(!el)return;el.textContent=(v.data&&v.data.verified)?'حسابك موثّق ✔':r?(r.status==='pending'?'طلبك قيد المراجعة':r.status==='rejected'?'تم رفض طلبك: '+(r.review_reason||''):''):''})();
- $('#vr').onclick=async()=>{const t=$('#vi').value.trim();if(t.length<10)return msg('اكتب تعريفًا لا يقل عن 10 أحرف');const{error}=await db.rpc('request_verification',{p_info:t});
-  msg(error?((error.message||'').includes('pending')?'عندك طلب قيد المراجعة':(error.message||'').includes('verified')?'حسابك موثّق مسبقًا':'تعذّر إرسال الطلب'):'تم إرسال طلب التوثيق');if(!error)settings()}}
-
+  b.disabled=false}}
+function passScreen(){
+ app.innerHTML=`<div class="top"><div class="brand">كلمة المرور</div><div class="tb"><button id="bk6">رجوع</button></div></div><div class="comp"><input id="np" type="password" placeholder="كلمة مرور جديدة (8 أحرف على الأقل)" autocomplete="new-password"><button class="pri pbtn" id="sp" style="width:100%">تغيير كلمة المرور</button></div>`;
+ $('#bk6').onclick=settings;
+ $('#sp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return msg('كلمة المرور 8 أحرف على الأقل');const{error}=await db.auth.updateUser({password:v});msg(error?'تعذّر التغيير':'تم تغيير كلمة المرور');if(!error)settings()}}
+async function verifyScreen(){
+ const[v,q]=await Promise.all([db.from('profiles').select('verified').eq('id',me.id).maybeSingle(),db.from('verification_requests').select('status,platform,channel_url,review_reason').eq('user_id',me.id).order('created_at',{ascending:false}).limit(1)]);
+ const r=(q.data||[])[0],ok=v.data&&v.data.verified;
+ app.innerHTML=`<div class="top"><div class="brand">طلب التوثيق</div><div class="tb"><button id="bk6">رجوع</button></div></div><div id="vb"></div>`;
+ $('#bk6').onclick=settings;
+ if(ok){$('#vb').innerHTML='<div class="card"><div class="pn">حسابك موثّق ✔</div></div>';return}
+ if(r&&r.status==='pending'){$('#vb').innerHTML=`<div class="card"><div class="pn">طلبك قيد المراجعة</div><div class="pu" style="margin-top:6px">المنصة: ${PL[r.platform]||'-'}</div><div class="pu ltr" style="text-align:right;word-break:break-all">${esc(r.channel_url)}</div></div>`;return}
+ let sel=null;
+ $('#vb').innerHTML=`${r&&r.status==='rejected'?`<div class="card" style="border-color:#ff7b8f"><div class="pu" style="color:#ff7b8f">تم رفض طلبك السابق: ${esc(r.review_reason||'')}. يمكنك التقديم من جديد.</div></div>`:''}
+ <div class="card" style="display:flex;gap:12px;align-items:flex-start"><span class="ibx">${ico(P.shc,22)}</span><div style="font-size:14px;line-height:1.7">التوثيق للحسابات المشهورة. اختر المنصة التي اشتهرت فيها وأرسل رابط حسابك أو قناتك ليراجعها فريق التوثيق.</div></div>
+ <div class="lb2">اختر المنصة</div><div class="chips" id="chs">${Object.keys(PL).map(k=>`<button class="chp" data-k="${k}">${PL[k]}</button>`).join('')}</div>
+ <div class="lb2">رابط حسابك أو قناتك</div><input id="vl" class="ltr" placeholder="https://instagram.com/yourname" autocapitalize="none" autocomplete="off">
+ <div class="lb2">عدد المتابعين تقريبًا (اختياري)</div><input id="vf" type="number" inputmode="numeric" placeholder="مثال: 50000">
+ <div class="lb2">نبذة تعرّف بك (اختياري)</div><textarea id="vi" maxlength="300" placeholder="اكتب ما يساعد الفريق على التأكد من حسابك" style="border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:12px"></textarea>
+ <button class="pri pbtn" id="vr" style="width:100%">إرسال الطلب</button><p class="small">يظهر لك قرار الفريق في الإعدادات</p>`;
+ $('#chs').onclick=e=>{const b=e.target.closest('.chp');if(!b)return;sel=b.dataset.k;$('#chs').querySelectorAll('.chp').forEach(x=>x.classList.toggle('s',x===b))};
+ $('#vr').onclick=async()=>{const l=$('#vl').value.trim();if(!sel)return msg('اختر المنصة أولًا');if(!/^https?:\/\/\S{4,}/i.test(l))return msg('اكتب رابطًا صحيحًا يبدأ بـ https://');
+  const fl=parseInt($('#vf').value,10),b=$('#vr');b.disabled=true;
+  const{error}=await db.rpc('request_verification',{p_platform:sel,p_channel:l,p_followers:isNaN(fl)?null:fl,p_info:$('#vi').value.trim()||null});b.disabled=false;
+  if(error){const m=error.message||'';return msg(m.includes('pending')?'عندك طلب قيد المراجعة':m.includes('verified')?'حسابك موثّق مسبقًا':'تعذّر إرسال الطلب')}
+  msg('تم إرسال طلب التوثيق');verifyScreen()}}
 const KN={public:'عام',code:'برمز',paid:'مدفوع'};
 async function comms(){
  curC=null;
@@ -391,8 +435,8 @@ async function staffcp(st){
  if(ok('bans_view')||ok('account_ban')){any=true;await banPanel(sec('الحسابات المحظورة','bp'),false,ok('bans_recommend'))}
  if(!any)$('#sc').innerHTML='<p class="tag">لا توجد أدوات لقسمك بعد</p>'}
 async function verifPanel(box){
- const{data}=await db.from('verification_requests').select('id,info,created_at,profiles(username,full_name,bio)').eq('status','pending').order('created_at');
- box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.profiles||{};return `<div class="pcard" data-id="${x.id}"><div class="pn">${esc(p.full_name||p.username)} <span class="pu ltr">@${esc(p.username)}</span></div>${p.bio?`<div class="pu">${esc(p.bio)}</div>`:''}<div class="pt">${esc(x.info)}</div><div class="pu">${ago(x.created_at)}</div><div class="row"><button class="pri pbtn va" data-a="approve">قبول</button><button class="out pbtn va" data-a="reject">رفض</button></div></div>`}).join(''):'<p class="tag">لا توجد طلبات توثيق</p>';
+ const{data}=await db.from('verification_requests').select('id,info,platform,channel_url,followers,created_at,profiles(username,full_name,bio)').eq('status','pending').order('created_at');
+ box.innerHTML=(data&&data.length)?data.map(x=>{const p=x.profiles||{};return `<div class="pcard" data-id="${x.id}"><div class="pn">${esc(p.full_name||p.username)} <span class="pu ltr">@${esc(p.username)}</span></div>${p.bio?`<div class="pu">${esc(p.bio)}</div>`:''}<div class="pu">المنصة: ${PL[x.platform]||'-'}${x.followers?' · '+Number(x.followers).toLocaleString('en-US')+' متابع':''}</div>${/^https?:\/\//i.test(x.channel_url||'')?`<a href="${esc(x.channel_url)}" target="_blank" rel="noopener noreferrer" class="ltr" style="color:#5ec8ff;word-break:break-all;display:block;margin:4px 0">${esc(x.channel_url)}</a>`:''}${x.info?`<div class="pt">${esc(x.info)}</div>`:''}<div class="pu">${ago(x.created_at)}</div><div class="row"><button class="pri pbtn va" data-a="approve">قبول</button><button class="out pbtn va" data-a="reject">رفض</button></div></div>`}).join(''):'<p class="tag">لا توجد طلبات توثيق</p>';
  box.onclick=async e=>{const t=e.target.closest('.va');if(!t)return;const r=prompt('سبب القرار (إجباري):');if(!r||!r.trim())return msg('لازم تكتب السبب');
   const{error}=await db.rpc('staff_review_verification',{p_id:+t.closest('.pcard').dataset.id,p_action:t.dataset.a,p_reason:r.trim()});msg(error?'تعذّر تنفيذ الإجراء':'تم');if(!error)verifPanel(box)}}
 async function acctPanel(box){
